@@ -450,7 +450,6 @@ fun XiaozhiDashboardScreen(
         Spacer(Modifier.height(16.dp))
 
         // ── 5.5. Kontrol Saklar Smart Home & Relay IoT ──
-        val boardMac = dashboardData.user.deviceMac
         val isHardwareActive = !boardMac.isNullOrBlank()
         val activeRelayCount = relays.count { it.state }
 

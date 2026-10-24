@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.irsyadlabs.espbridge.ui.theme.NeoTokens
+import com.irsyadlabs.espbridge.ui.components.neoBackgroundPattern
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -105,47 +106,7 @@ fun XiaozhiWebFlasherScreen(
     val presets = remember { mutableStateListOf<FlasherPreset>() }
     var selectedPreset by remember { mutableStateOf<FlasherPreset?>(null) }
     
-    // Fetch presets from Website API
-    LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) {
-            try {
-                val url = URL("https://xiaozhiscig.biz.id/api/presets/public")
-                val connection = url.openConnection() as HttpURLConnection
-                connection.requestMethod = "GET"
-                connection.connectTimeout = 5000
-                connection.readTimeout = 5000
-                if (connection.responseCode == 200) {
-                    val response = connection.inputStream.bufferedReader().readText()
-                    val jsonArray = JSONArray(response)
-                    val fetchedList = mutableListOf<FlasherPreset>()
-                    for (i in 0 until jsonArray.length()) {
-                        val obj = jsonArray.getJSONObject(i)
-                        fetchedList.add(
-                            FlasherPreset(
-                                id = obj.optString("id", ""),
-                                title = obj.optString("title", ""),
-                                chip = obj.optString("chip_target", "ESP32-S3"),
-                                offset = obj.optString("offset", "0x0"),
-                                activeVersion = obj.optString("active_version", "v1.0"),
-                                description = obj.optString("description", ""),
-                                isAuthorized = !obj.optBoolean("requires_license", false)
-                            )
-                        )
-                    }
-                    withContext(Dispatchers.Main) {
-                        presets.clear()
-                        presets.addAll(fetchedList)
-                        if (presets.isNotEmpty()) selectedPreset = presets.first()
-                        logConsole("[API] Berhasil sinkronisasi ${presets.size} Preset Firmware dari Website.")
-                    }
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    logConsole("[ERROR] Gagal memuat preset dari website: ${e.localizedMessage}")
-                }
-            }
-        }
-    }
+    // Fetch presets from Website API moved after logConsole
     var isPresetUnlocked by remember { mutableStateOf(true) }
     var claimCodeInput by remember { mutableStateOf("") }
     var claimMessage by remember { mutableStateOf<String?>(null) }
@@ -189,6 +150,49 @@ fun XiaozhiWebFlasherScreen(
     fun logConsole(msg: String) {
         val time = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
         consoleLogs.add("[$time] $msg")
+    }
+
+    // Fetch presets from Website API (Runs safely on Coroutine Dispatchers.IO)
+    LaunchedEffect(Unit) {
+        val fetchedList = withContext(Dispatchers.IO) {
+            try {
+                val url = URL("https://xiaozhiscig.biz.id/api/presets/public")
+                val connection = url.openConnection() as HttpURLConnection
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 5000
+                connection.readTimeout = 5000
+                if (connection.responseCode == 200) {
+                    val response = connection.inputStream.bufferedReader().readText()
+                    val jsonArray = JSONArray(response)
+                    val list = mutableListOf<FlasherPreset>()
+                    for (i in 0 until jsonArray.length()) {
+                        val obj = jsonArray.getJSONObject(i)
+                        list.add(
+                            FlasherPreset(
+                                id = obj.optString("id", ""),
+                                title = obj.optString("title", ""),
+                                chip = obj.optString("chip_target", "ESP32-S3"),
+                                offset = obj.optString("offset", "0x0"),
+                                activeVersion = obj.optString("active_version", "v1.0"),
+                                description = obj.optString("description", ""),
+                                isAuthorized = !obj.optBoolean("requires_license", false)
+                            )
+                        )
+                    }
+                    list
+                } else {
+                    null
+                }
+            } catch (e: Exception) {
+                null
+            }
+        }
+        if (fetchedList != null && fetchedList.isNotEmpty()) {
+            presets.clear()
+            presets.addAll(fetchedList)
+            if (selectedPreset == null) selectedPreset = presets.first()
+            logConsole("[API] Berhasil sinkronisasi ${presets.size} Preset Firmware dari Website.")
+        }
     }
 
     // Auto-detect USB Devices

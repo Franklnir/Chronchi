@@ -313,8 +313,10 @@ fun AppNavHost(viewModel: MainViewModel) {
                 }
                 XiaozhiDashboardScreen(
                     dashboardData = dashboardData,
+                    relays = state.xiaozhiRelays,
                     isLoading = isDashLoading,
                     onRefresh = viewModel::refreshXiaozhiDashboard,
+                    onToggleRelay = viewModel::xiaozhiToggleRelay,
                     onCreateMaterial = { t, cat, cont, kw, api ->
                         viewModel.xiaozhiCreateMaterial(t, cat, cont, kw, api)
                     },

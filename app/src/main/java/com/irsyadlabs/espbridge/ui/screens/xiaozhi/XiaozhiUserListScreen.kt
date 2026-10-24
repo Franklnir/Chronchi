@@ -64,7 +64,7 @@ fun XiaozhiUserListScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(NeoTokens.Cream)
+            .neoBackgroundPattern()
             .padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(20.dp))

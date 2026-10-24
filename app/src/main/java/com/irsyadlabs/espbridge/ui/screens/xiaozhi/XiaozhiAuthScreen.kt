@@ -103,7 +103,7 @@ fun XiaozhiAuthScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(NeoTokens.Cream)
+            .neoBackgroundPattern()
             .padding(horizontal = 20.dp)
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally

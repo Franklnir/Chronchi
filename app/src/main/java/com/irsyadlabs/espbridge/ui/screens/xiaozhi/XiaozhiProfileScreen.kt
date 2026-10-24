@@ -70,7 +70,7 @@ fun XiaozhiProfileScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(NeoTokens.Cream)
+            .neoBackgroundPattern()
             .padding(horizontal = 16.dp)
             .verticalScroll(scrollState)
     ) {

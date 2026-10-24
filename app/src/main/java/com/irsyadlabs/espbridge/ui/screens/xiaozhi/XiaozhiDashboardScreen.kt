@@ -29,8 +29,10 @@ import com.irsyadlabs.espbridge.ui.theme.NeoTokens
 @Composable
 fun XiaozhiDashboardScreen(
     dashboardData: XiaozhiDashboardData,
+    relays: List<SmartHomeRelay> = emptyList(),
     isLoading: Boolean = false,
     onRefresh: () -> Unit,
+    onToggleRelay: (channel: Int, state: Boolean) -> Unit = { _, _ -> },
     onCreateMaterial: (title: String, category: String, content: String, keywords: String, apiUrl: String) -> Unit,
     onUpdateMaterial: (id: Int, title: String, category: String, content: String, keywords: String, apiUrl: String) -> Unit,
     onDeleteMaterial: (id: Int) -> Unit,
@@ -87,7 +89,7 @@ fun XiaozhiDashboardScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(NeoTokens.Cream)
+            .neoBackgroundPattern()
             .padding(horizontal = 16.dp)
             .verticalScroll(scrollState)
     ) {
@@ -444,6 +446,192 @@ fun XiaozhiDashboardScreen(
         }
 
         Spacer(Modifier.height(16.dp))
+
+        Spacer(Modifier.height(16.dp))
+
+        // ── 5.5. Kontrol Saklar Smart Home & Relay IoT ──
+        val boardMac = dashboardData.user.deviceMac
+        val isHardwareActive = !boardMac.isNullOrBlank()
+        val activeRelayCount = relays.count { it.state }
+
+        NeoCard(
+            modifier = Modifier.fillMaxWidth(),
+            backgroundColor = NeoTokens.White,
+            contentPadding = PaddingValues(16.dp)
+        ) {
+            Column {
+                // Header Row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .background(NeoTokens.Yellow, RoundedCornerShape(10.dp))
+                                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PowerSettingsNew,
+                                contentDescription = "Relay Switch",
+                                tint = NeoTokens.Black,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Saklar & Relay IoT",
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = NeoTokens.Black
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                NeoBadge(
+                                    text = "$activeRelayCount/${relays.size} ON",
+                                    backgroundColor = if (activeRelayCount > 0) NeoTokens.MintLight else NeoTokens.Gray,
+                                    textColor = if (activeRelayCount > 0) NeoTokens.Dark else NeoTokens.Muted
+                                )
+                            }
+                            Text(
+                                text = "Kontrol saklar lampu dan perangkat listrik realtime",
+                                fontSize = 12.sp,
+                                color = NeoTokens.Muted
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                // Hardware Status Bar (Online / Offline ESP32)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (isHardwareActive) NeoTokens.MintLight else Color(0xFFFEF3C7),
+                            RoundedCornerShape(8.dp)
+                        )
+                        .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        NeoPulseIndicator(active = isHardwareActive)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (isHardwareActive) "Hardware ESP32 Siap & Terhubung" else "Menunggu Hardware ESP32",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = NeoTokens.Dark
+                        )
+                    }
+                    Text(
+                        text = if (isHardwareActive) "ONLINE" else "STANDBY",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                        color = if (isHardwareActive) NeoTokens.Emerald else Color(0xFFB45309)
+                    )
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                if (relays.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(NeoTokens.Gray, RoundedCornerShape(8.dp))
+                            .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(8.dp))
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Belum ada data relay. Tekan refresh di atas untuk memuat.",
+                            fontSize = 12.sp,
+                            color = NeoTokens.Muted,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                } else {
+                    // Quick Action: Semua ON / Semua OFF
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(32.dp)
+                                .background(NeoTokens.MintLight, RoundedCornerShape(6.dp))
+                                .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(6.dp))
+                                .clickable {
+                                    relays.filter { !it.state }.forEach { onToggleRelay(it.channel, true) }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "SEMUA NYALAKAN",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Black,
+                                color = NeoTokens.Dark
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(32.dp)
+                                .background(NeoTokens.Gray, RoundedCornerShape(6.dp))
+                                .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(6.dp))
+                                .clickable {
+                                    relays.filter { it.state }.forEach { onToggleRelay(it.channel, false) }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "SEMUA MATIKAN",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Black,
+                                color = NeoTokens.Muted
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    // Relay Items (2 Kolom per baris)
+                    val chunked = relays.chunked(2)
+                    chunked.forEachIndexed { rowIndex, rowRelays ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            rowRelays.forEach { relay ->
+                                RelayItemCard(
+                                    relay = relay,
+                                    onToggle = { onToggleRelay(relay.channel, !relay.state) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (rowRelays.size == 1) {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
+                        if (rowIndex < chunked.size - 1) {
+                            Spacer(Modifier.height(10.dp))
+                        }
+                    }
+                }
+            }
+        }
+
 
         // ── 6. Tambah Materi Form Card ──
         NeoCard(
@@ -1103,6 +1291,114 @@ private fun MaterialCard(
                 Spacer(Modifier.width(4.dp))
                 TextButton(onClick = onDelete) {
                     Text("Hapus", fontWeight = FontWeight.Bold, color = NeoTokens.Coral)
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+fun RelayItemCard(
+    relay: SmartHomeRelay,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isOn = relay.state
+    val bgColor = if (isOn) NeoTokens.MintLight else NeoTokens.White
+    val borderColor = NeoTokens.Black
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(NeoTokens.ButtonCorner))
+            .background(bgColor)
+            .border(NeoTokens.BorderWidth, borderColor, RoundedCornerShape(NeoTokens.ButtonCorner))
+            .clickable(onClick = onToggle)
+            .padding(12.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Channel Tag
+                Box(
+                    modifier = Modifier
+                        .background(if (isOn) NeoTokens.Mint else NeoTokens.Gray, RoundedCornerShape(6.dp))
+                        .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = "CH #${relay.channel}",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                        color = NeoTokens.Black
+                    )
+                }
+
+                // Status Pill
+                Box(
+                    modifier = Modifier
+                        .background(if (isOn) NeoTokens.Emerald else NeoTokens.Dark, RoundedCornerShape(99.dp))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = if (isOn) "ON" else "OFF",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                        color = NeoTokens.White
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            // Relay Name
+            Text(
+                text = relay.name.ifBlank { "Relay ${relay.channel}" },
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Black,
+                color = NeoTokens.Black,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Text(
+                text = if (isOn) "Perangkat aktif" else "Mati / Standby",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (isOn) NeoTokens.Dark else NeoTokens.Muted
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            // Neo Brutalism Action Button
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(34.dp)
+                    .background(if (isOn) NeoTokens.Coral else NeoTokens.Yellow, RoundedCornerShape(6.dp))
+                    .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(6.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = if (isOn) Icons.Rounded.PowerSettingsNew else Icons.Rounded.FlashOn,
+                        contentDescription = null,
+                        tint = if (isOn) NeoTokens.White else NeoTokens.Black,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = if (isOn) "MATIKAN" else "NYALAKAN",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Black,
+                        color = if (isOn) NeoTokens.White else NeoTokens.Black
+                    )
                 }
             }
         }

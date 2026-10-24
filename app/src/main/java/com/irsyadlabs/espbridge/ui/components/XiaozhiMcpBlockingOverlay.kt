@@ -46,14 +46,15 @@ fun XiaozhiMcpBlockingOverlay(
             .padding(16.dp),
         contentAlignment = Alignment.Center
     ) {
-        Card(
+        NeoCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .wrapContentHeight()
-                .border(width = NeoTokens.BorderWidth, color = NeoTokens.Black, shape = RoundedCornerShape(12.dp)),
-            colors = CardDefaults.cardColors(containerColor = NeoTokens.White),
-            shape = RoundedCornerShape(12.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                .wrapContentHeight(),
+            backgroundColor = NeoTokens.White,
+            borderColor = NeoTokens.Black,
+            shadowColor = NeoTokens.Black,
+            cornerRadius = 16.dp,
+            contentPadding = PaddingValues(0.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -108,34 +109,17 @@ fun XiaozhiMcpBlockingOverlay(
                         .border(1.5.dp, NeoTokens.Black, shape = RoundedCornerShape(8.dp))
                         .padding(12.dp)
                 ) {
-                    Text(
-                        text = "🔑 Masukkan Token WebSocket MCP:",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = NeoTokens.Black
-                    )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    OutlinedTextField(
+                    NeoTextField(
                         value = mcpTokenInput,
                         onValueChange = { mcpTokenInput = it },
-                        placeholder = {
-                            Text("wss://xiaozhiscig.biz.id/mcp/...", fontSize = 12.sp, color = Color.Gray)
-                        },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = NeoTokens.White,
-                            unfocusedContainerColor = NeoTokens.White,
-                            focusedBorderColor = NeoTokens.Black,
-                            unfocusedBorderColor = Color.DarkGray
-                        )
+                        label = "Masukkan Token WebSocket MCP:",
+                        placeholder = "wss://xiaozhiscig.biz.id/mcp/..."
                     )
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    Button(
+                    NeoButton(
+                        text = if (isConnecting) "Menghubungkan..." else "Hubungkan MCP Sekarang",
                         onClick = {
                             val token = mcpTokenInput.trim()
                             if (token.isNotBlank()) {
@@ -144,31 +128,11 @@ fun XiaozhiMcpBlockingOverlay(
                             }
                         },
                         enabled = mcpTokenInput.isNotBlank() && !isConnecting,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(44.dp)
-                            .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(6.dp)),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = NeoTokens.Yellow,
-                            contentColor = NeoTokens.Black,
-                            disabledContainerColor = Color.LightGray
-                        ),
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        if (isConnecting) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                color = NeoTokens.Black,
-                                strokeWidth = 2.dp
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Menghubungkan...", fontWeight = FontWeight.Black, fontSize = 12.5.sp)
-                        } else {
-                            Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Hubungkan MCP Sekarang", fontWeight = FontWeight.Black, fontSize = 12.5.sp)
-                        }
-                    }
+                        loading = isConnecting,
+                        color = NeoTokens.Yellow,
+                        textColor = NeoTokens.Black,
+                        icon = if (isConnecting) null else Icons.Rounded.Bolt
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(18.dp))
@@ -192,62 +156,35 @@ fun XiaozhiMcpBlockingOverlay(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // 1. Menu Flasher (Bisa diakses tanpa MCP)
-                Button(
+                NeoButton(
+                    text = "Buka Menu Web Flasher",
                     onClick = onNavigateToFlasher,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(42.dp)
-                        .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(6.dp)),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NeoTokens.Emerald,
-                        contentColor = NeoTokens.White
-                    ),
-                    shape = RoundedCornerShape(6.dp)
-                ) {
-                    Icon(Icons.Rounded.Memory, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Buka Menu Web Flasher (Tanpa MCP)", fontWeight = FontWeight.Black, fontSize = 12.sp)
-                }
+                    color = NeoTokens.Emerald,
+                    textColor = NeoTokens.White,
+                    icon = Icons.Rounded.Memory
+                )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // 2. Beralih ke Mode Chronchi BLE
-                OutlinedButton(
+                NeoButton(
+                    text = "Beralih ke Mode Chronchi BLE",
                     onClick = onSwitchToChronchi,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(42.dp)
-                        .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(6.dp)),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = NeoTokens.Cyan,
-                        contentColor = NeoTokens.Black
-                    ),
-                    shape = RoundedCornerShape(6.dp)
-                ) {
-                    Icon(Icons.Rounded.Watch, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Beralih ke Mode Chronchi BLE", fontWeight = FontWeight.Black, fontSize = 12.sp)
-                }
+                    color = NeoTokens.Cyan,
+                    textColor = NeoTokens.Black,
+                    icon = Icons.Rounded.Watch
+                )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // 3. Logout / Ganti Akun
-                OutlinedButton(
+                NeoButton(
+                    text = "Logout / Ganti Akun",
                     onClick = onLogout,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(42.dp)
-                        .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(6.dp)),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = NeoTokens.White,
-                        contentColor = NeoTokens.Coral
-                    ),
-                    shape = RoundedCornerShape(6.dp)
-                ) {
-                    Icon(Icons.Rounded.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Logout / Ganti Akun", fontWeight = FontWeight.Black, fontSize = 12.sp)
-                }
+                    color = NeoTokens.White,
+                    textColor = NeoTokens.Coral,
+                    icon = Icons.Rounded.Logout
+                )
             }
         }
     }

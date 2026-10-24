@@ -27,6 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -36,6 +39,29 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.irsyadlabs.espbridge.ui.theme.NeoTokens
+import kotlin.math.ceil
+
+fun Modifier.neoBackgroundPattern(): Modifier = this.then(
+    Modifier
+        .background(NeoTokens.Cream)
+        .drawBehind {
+            val dotRadius = 1.dp.toPx()
+            val spacing = 22.dp.toPx()
+            
+            val cols = ceil(size.width / spacing).toInt()
+            val rows = ceil(size.height / spacing).toInt()
+            
+            for (i in 0..cols) {
+                for (j in 0..rows) {
+                    drawCircle(
+                        color = NeoTokens.Black,
+                        radius = dotRadius,
+                        center = Offset(i * spacing, j * spacing)
+                    )
+                }
+            }
+        }
+)
 
 @Composable
 fun NeoCard(

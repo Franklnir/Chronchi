@@ -311,7 +311,7 @@ fun XiaozhiWebFlasherScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(NeoTokens.Cream)
+            .neoBackgroundPattern()
             .verticalScroll(scrollState)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)

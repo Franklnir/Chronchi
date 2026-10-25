@@ -182,14 +182,24 @@ class XiaozhiRepository(
     }
 
     // ── Smart Home Relays ──
-    suspend fun getSmartHomeRelays(): Result<List<SmartHomeRelay>> {
+    suspend fun getSmartHomeRelays(): Result<SmartHomeStateData> {
         val token = currentToken() ?: return Result.failure(Exception("Tidak terotentikasi."))
         return apiClient.getSmartHomeState(token)
     }
 
-    suspend fun setRelay(channel: Int, state: Boolean): Result<Boolean> {
+    suspend fun setRelay(channel: Int, state: Boolean, roomId: Int? = null): Result<SmartHomeStateData> {
         val token = currentToken() ?: return Result.failure(Exception("Tidak terotentikasi."))
-        return apiClient.setRelay(token, channel, state)
+        return apiClient.setRelay(token, channel, state, roomId)
+    }
+
+    suspend fun setAllRelays(state: Boolean): Result<SmartHomeStateData> {
+        val token = currentToken() ?: return Result.failure(Exception("Tidak terotentikasi."))
+        return apiClient.setAllRelays(token, state)
+    }
+
+    suspend fun switchSmartHomeMode(mode: String): Result<SmartHomeStateData> {
+        val token = currentToken() ?: return Result.failure(Exception("Tidak terotentikasi."))
+        return apiClient.switchSmartHomeMode(token, mode)
     }
 
     

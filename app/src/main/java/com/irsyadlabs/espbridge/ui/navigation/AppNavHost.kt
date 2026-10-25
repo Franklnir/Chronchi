@@ -308,15 +308,19 @@ fun AppNavHost(viewModel: MainViewModel) {
 
                 val dashboardData by viewModel.xiaozhiDashboardData.collectAsState()
                 val isDashLoading by viewModel.xiaozhiDashboardLoading.collectAsState()
+                val smartHomeState by viewModel.xiaozhiSmartHomeState.collectAsState()
                 LaunchedEffect(Unit) {
                     viewModel.refreshXiaozhiDashboard()
                 }
                 XiaozhiDashboardScreen(
                     dashboardData = dashboardData,
                     relays = state.xiaozhiRelays,
+                    smartHomeState = smartHomeState,
                     isLoading = isDashLoading,
                     onRefresh = viewModel::refreshXiaozhiDashboard,
-                    onToggleRelay = viewModel::xiaozhiToggleRelay,
+                    onToggleRelay = { ch, st, rId -> viewModel.xiaozhiToggleRelay(ch, st, rId) },
+                    onSetAllRelays = viewModel::xiaozhiSetAllRelays,
+                    onSwitchMode = viewModel::xiaozhiSwitchMode,
                     onCreateMaterial = { t, cat, cont, kw, api ->
                         viewModel.xiaozhiCreateMaterial(t, cat, cont, kw, api)
                     },

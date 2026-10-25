@@ -153,9 +153,23 @@ data class SmartHomeRelay(
     val channel: Int,
     val name: String,
     val state: Boolean,
-    val isVirtual: Boolean = false
+    val isVirtual: Boolean = false,
+    val roomName: String = "",
+    val roomId: Int? = null,
+    val deviceConnected: Boolean = true,
+    val deviceLastSeenAt: String = ""
 )
 
+data class SmartHomeStateData(
+    val activeMode: String = "virtual", // "real" or "virtual"
+    val virtualEnabled: Boolean = true,
+    val mcpConnected: Boolean = false,
+    val tokenSaved: Boolean = false,
+    val activeCount: Int = 0,
+    val totalCount: Int = 0,
+    val relays: List<SmartHomeRelay> = emptyList(),
+    val hasRealHardware: Boolean = false
+)
 
 // Admin Models
 data class XiaozhiAdminMcpStatus(

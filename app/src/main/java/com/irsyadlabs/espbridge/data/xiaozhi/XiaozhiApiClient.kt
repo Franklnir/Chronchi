@@ -430,47 +430,121 @@ class XiaozhiApiClient(
         }
     }
 
-    suspend fun getSmartHomeState(accessToken: String): Result<List<SmartHomeRelay>> = withContext(Dispatchers.IO) {
+    suspend fun getSmartHomeState(accessToken: String): Result<SmartHomeStateData> = withContext(Dispatchers.IO) {
         val (code, response) = executeRequest("/api/v1/smarthome/state", "GET", token = accessToken)
         if (code in 200..299 && response != null) {
-            val json = JSONObject(response)
-            val data = json.optJSONObject("data") ?: JSONObject()
-            val relaysArray = data.optJSONArray("relays") ?: JSONArray()
-            val list = mutableListOf<SmartHomeRelay>()
-            for (i in 0 until relaysArray.length()) {
-                val r = relaysArray.getJSONObject(i)
-                list.add(
-                    SmartHomeRelay(
-                        channel = r.optInt("channel", i + 1),
-                        name = r.optString("name", "Relay ${i + 1}"),
-                        state = r.optBoolean("state", false),
-                        isVirtual = r.optBoolean("is_virtual", false)
+            try {
+                val json = JSONObject(response)
+                val data = json.optJSONObject("data") ?: JSONObject()
+                val relaysArray = data.optJSONArray("relays") ?: JSONArray()
+                val list = mutableListOf<SmartHomeRelay>()
+                for (i in 0 until relaysArray.length()) {
+                    val r = relaysArray.getJSONObject(i)
+                    list.add(
+                        SmartHomeRelay(
+                            channel = r.optInt("channel", i + 1),
+                            name = r.optString("name", "Relay ${i + 1}"),
+                            state = r.optBoolean("state", false),
+                            isVirtual = r.optBoolean("is_virtual", false),
+                            roomName = r.optString("room_name", ""),
+                            roomId = if (r.has("room_id") && !r.isNull("room_id")) r.optInt("room_id") else null,
+                            deviceConnected = r.optBoolean("device_connected", true),
+                            deviceLastSeenAt = r.optString("device_last_seen_at", "")
+                        )
                     )
+                }
+                val stateData = SmartHomeStateData(
+                    activeMode = data.optString("active_mode", "virtual"),
+                    virtualEnabled = data.optBoolean("virtual_enabled", true),
+                    mcpConnected = data.optBoolean("mcp_connected", false),
+                    tokenSaved = data.optBoolean("token_saved", false),
+                    activeCount = data.optInt("active_count", list.count { it.state }),
+                    totalCount = data.optInt("total_count", list.size),
+                    relays = list,
+                    hasRealHardware = data.optBoolean("has_real_hardware", false)
                 )
+                Result.success(stateData)
+            } catch (e: Exception) {
+                Result.failure(Exception("Gagal parse status relay: ${e.message}"))
             }
-            if (list.isEmpty()) {
-                list.addAll(
-                    listOf(
-                        SmartHomeRelay(1, "Lampu Utama", false),
-                        SmartHomeRelay(2, "Kipas Angin", false),
-                        SmartHomeRelay(3, "Lampu Teras", false),
-                        SmartHomeRelay(4, "Pompa Air", false)
-                    )
-                )
-            }
-            Result.success(list)
         } else {
             Result.failure(Exception("Gagal mengambil relay ($code)"))
         }
     }
 
-    suspend fun setRelay(accessToken: String, channel: Int, state: Boolean): Result<Boolean> = withContext(Dispatchers.IO) {
+    suspend fun setRelay(accessToken: String, channel: Int, state: Boolean, roomId: Int? = null): Result<SmartHomeStateData> = withContext(Dispatchers.IO) {
         val payload = JSONObject().apply {
             put("channel", channel)
             put("state", state)
+            if (roomId != null) put("room_id", roomId)
         }
-        val (code, _) = executeRequest("/api/v1/smarthome/relays/channel", "POST", payload.toString(), token = accessToken)
-        if (code in 200..299) Result.success(true) else Result.failure(Exception("Gagal mengubah relay ($code)"))
+        val (code, response) = executeRequest("/api/v1/smarthome/relays/channel", "POST", payload.toString(), token = accessToken)
+        if (code in 200..299 && response != null) {
+            try {
+                val json = JSONObject(response)
+                val data = json.optJSONObject("data")
+                if (data != null && data.has("relays")) {
+                    val relaysArray = data.optJSONArray("relays") ?: JSONArray()
+                    val list = mutableListOf<SmartHomeRelay>()
+                    for (i in 0 until relaysArray.length()) {
+                        val r = relaysArray.getJSONObject(i)
+                        list.add(
+                            SmartHomeRelay(
+                                channel = r.optInt("channel", i + 1),
+                                name = r.optString("name", "Relay ${i + 1}"),
+                                state = r.optBoolean("state", false),
+                                isVirtual = r.optBoolean("is_virtual", false),
+                                roomName = r.optString("room_name", ""),
+                                roomId = if (r.has("room_id") && !r.isNull("room_id")) r.optInt("room_id") else null,
+                                deviceConnected = r.optBoolean("device_connected", true),
+                                deviceLastSeenAt = r.optString("device_last_seen_at", "")
+                            )
+                        )
+                    }
+                    val stateData = SmartHomeStateData(
+                        activeMode = data.optString("active_mode", "virtual"),
+                        virtualEnabled = data.optBoolean("virtual_enabled", true),
+                        mcpConnected = data.optBoolean("mcp_connected", false),
+                        tokenSaved = data.optBoolean("token_saved", false),
+                        activeCount = data.optInt("active_count", list.count { it.state }),
+                        totalCount = data.optInt("total_count", list.size),
+                        relays = list,
+                        hasRealHardware = data.optBoolean("has_real_hardware", false)
+                    )
+                    Result.success(stateData)
+                } else {
+                    getSmartHomeState(accessToken)
+                }
+            } catch (_: Exception) {
+                getSmartHomeState(accessToken)
+            }
+        } else {
+            Result.failure(Exception(parseErrorMessage(response) ?: "Gagal mengubah relay ($code)"))
+        }
+    }
+
+    suspend fun setAllRelays(accessToken: String, state: Boolean): Result<SmartHomeStateData> = withContext(Dispatchers.IO) {
+        val payload = JSONObject().apply {
+            put("state", state)
+        }
+        val (code, response) = executeRequest("/api/v1/smarthome/all", "POST", payload.toString(), token = accessToken)
+        if (code in 200..299) {
+            getSmartHomeState(accessToken)
+        } else {
+            Result.failure(Exception(parseErrorMessage(response) ?: "Gagal mengubah semua relay ($code)"))
+        }
+    }
+
+    suspend fun switchSmartHomeMode(accessToken: String, mode: String): Result<SmartHomeStateData> = withContext(Dispatchers.IO) {
+        val payload = JSONObject().apply {
+            put("mode", mode)
+        }
+        val (code, response) = executeRequest("/api/v1/smarthome/mode", "POST", payload.toString(), token = accessToken)
+        if (code in 200..299) {
+            getSmartHomeState(accessToken)
+        } else {
+            Result.failure(Exception(parseErrorMessage(response) ?: "Gagal beralih mode ($code)"))
+        }
     }
 
     

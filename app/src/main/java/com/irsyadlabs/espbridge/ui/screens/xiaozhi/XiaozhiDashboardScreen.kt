@@ -30,9 +30,12 @@ import com.irsyadlabs.espbridge.ui.theme.NeoTokens
 fun XiaozhiDashboardScreen(
     dashboardData: XiaozhiDashboardData,
     relays: List<SmartHomeRelay> = emptyList(),
+    smartHomeState: SmartHomeStateData = SmartHomeStateData(),
     isLoading: Boolean = false,
     onRefresh: () -> Unit,
-    onToggleRelay: (channel: Int, state: Boolean) -> Unit = { _, _ -> },
+    onToggleRelay: (channel: Int, state: Boolean, roomId: Int?) -> Unit = { _, _, _ -> },
+    onSetAllRelays: (state: Boolean) -> Unit = {},
+    onSwitchMode: (mode: String) -> Unit = {},
     onCreateMaterial: (title: String, category: String, content: String, keywords: String, apiUrl: String) -> Unit,
     onUpdateMaterial: (id: Int, title: String, category: String, content: String, keywords: String, apiUrl: String) -> Unit,
     onDeleteMaterial: (id: Int) -> Unit,
@@ -450,8 +453,8 @@ fun XiaozhiDashboardScreen(
         Spacer(Modifier.height(16.dp))
 
         // ── 5.5. Kontrol Saklar Smart Home & Relay IoT ──
-        val isHardwareActive = !boardMac.isNullOrBlank()
         val activeRelayCount = relays.count { it.state }
+        val isRealMode = (smartHomeState.activeMode == "real")
 
         NeoCard(
             modifier = Modifier.fillMaxWidth(),
@@ -510,35 +513,71 @@ fun XiaozhiDashboardScreen(
 
                 Spacer(Modifier.height(12.dp))
 
-                // Hardware Status Bar (Online / Offline ESP32)
+                // Dual Mode Badge & Mode Switcher Bar
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            if (isHardwareActive) NeoTokens.MintLight else Color(0xFFFEF3C7),
-                            RoundedCornerShape(8.dp)
-                        )
+                        .background(if (isRealMode) Color(0xFFECFDF5) else Color(0xFFEFF6FF), RoundedCornerShape(8.dp))
                         .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        NeoPulseIndicator(active = true)
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = if (isRealMode) "RELAY FISIK IOT (ESP32)" else "SIMULASI SMART HOME VIRTUAL",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Black,
+                                color = if (isRealMode) NeoTokens.Emerald else Color(0xFF1D4ED8)
+                            )
+                            Text(
+                                text = if (isRealMode) "Sinkron live dengan perangkat keras ESP32 & MQTT"
+                                else "Simulasi 8 channel relay virtual Xiaozhi",
+                                fontSize = 10.sp,
+                                color = NeoTokens.Muted
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .background(NeoTokens.Yellow, RoundedCornerShape(6.dp))
+                            .border(1.dp, NeoTokens.Black, RoundedCornerShape(6.dp))
+                            .clickable {
+                                onSwitchMode(if (isRealMode) "virtual" else "real")
+                            }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = if (isRealMode) "Ganti ke Virtual" else "Ganti ke Fisik",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Black,
+                            color = NeoTokens.Black
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                // Real-time synchronization status banner
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(NeoTokens.MintLight, RoundedCornerShape(6.dp))
+                        .border(1.dp, NeoTokens.Black, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        NeoPulseIndicator(active = isHardwareActive)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = if (isHardwareActive) "Hardware ESP32 Siap & Terhubung" else "Menunggu Hardware ESP32",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = NeoTokens.Dark
-                        )
+                        Icon(Icons.Rounded.Sync, contentDescription = null, tint = NeoTokens.Dark, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Live Sync Aktif (Otomatis 2 Detik)", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = NeoTokens.Dark)
                     }
-                    Text(
-                        text = if (isHardwareActive) "ONLINE" else "STANDBY",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Black,
-                        color = if (isHardwareActive) NeoTokens.Emerald else Color(0xFFB45309)
-                    )
+                    Text("Sinkron Web & Suara", fontSize = 10.sp, fontWeight = FontWeight.Medium, color = NeoTokens.Muted)
                 }
 
                 Spacer(Modifier.height(14.dp))
@@ -553,7 +592,7 @@ fun XiaozhiDashboardScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Belum ada data relay. Tekan refresh di atas untuk memuat.",
+                            text = "Belum ada saklar terdaftar. Tekan tombol ganti mode atau tambah di web.",
                             fontSize = 12.sp,
                             color = NeoTokens.Muted,
                             fontWeight = FontWeight.Medium
@@ -571,9 +610,7 @@ fun XiaozhiDashboardScreen(
                                 .height(32.dp)
                                 .background(NeoTokens.MintLight, RoundedCornerShape(6.dp))
                                 .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(6.dp))
-                                .clickable {
-                                    relays.filter { !it.state }.forEach { onToggleRelay(it.channel, true) }
-                                },
+                                .clickable { onSetAllRelays(true) },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -589,9 +626,7 @@ fun XiaozhiDashboardScreen(
                                 .height(32.dp)
                                 .background(NeoTokens.Gray, RoundedCornerShape(6.dp))
                                 .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(6.dp))
-                                .clickable {
-                                    relays.filter { it.state }.forEach { onToggleRelay(it.channel, false) }
-                                },
+                                .clickable { onSetAllRelays(false) },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -615,7 +650,7 @@ fun XiaozhiDashboardScreen(
                             rowRelays.forEach { relay ->
                                 RelayItemCard(
                                     relay = relay,
-                                    onToggle = { onToggleRelay(relay.channel, !relay.state) },
+                                    onToggle = { onToggleRelay(relay.channel, !relay.state, relay.roomId) },
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -1363,11 +1398,14 @@ fun RelayItemCard(
                 overflow = TextOverflow.Ellipsis
             )
 
+            // Room Name / Subtitle
             Text(
-                text = if (isOn) "Perangkat aktif" else "Mati / Standby",
+                text = if (relay.roomName.isNotBlank()) relay.roomName else if (isOn) "Perangkat aktif" else "Mati / Standby",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
-                color = if (isOn) NeoTokens.Dark else NeoTokens.Muted
+                color = if (isOn) NeoTokens.Dark else NeoTokens.Muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
 
             Spacer(Modifier.height(10.dp))

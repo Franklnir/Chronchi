@@ -80,6 +80,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _xiaozhiDashboardData = MutableStateFlow(XiaozhiDashboardData())
     val xiaozhiDashboardData: StateFlow<XiaozhiDashboardData> = _xiaozhiDashboardData
 
+    private val _xiaozhiSmartHomeState = MutableStateFlow(SmartHomeStateData())
+    val xiaozhiSmartHomeState: StateFlow<SmartHomeStateData> = _xiaozhiSmartHomeState
+
     private val _xiaozhiChatHistory = MutableStateFlow(XiaozhiChatHistoryData())
     val xiaozhiChatHistory: StateFlow<XiaozhiChatHistoryData> = _xiaozhiChatHistory
 
@@ -201,6 +204,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 refreshXiaozhiDashboard()
             }
             initialized.value = true
+
+            // Real-time synchronization loop for Xiaozhi Smart Home Relays
+            launch {
+                while (isActive) {
+                    delay(2000)
+                    try {
+                        val s = c.settings.settings.first()
+                        if (s.operatingMode == "XIAOZHI_AI" && !s.xiaozhiAccessToken.isNullOrBlank()) {
+                            c.xiaozhi.getSmartHomeRelays().onSuccess { state ->
+                                _xiaozhiSmartHomeState.value = state
+                                xiaozhiRelays.value = state.relays
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
         }
         viewModelScope.launch {
             c.ble.deviceInfo
@@ -380,8 +399,9 @@ private suspend fun syncFirebaseSession(username: String, pass: String) {
                 _xiaozhiDashboardData.value = data
                 xiaozhiMcpStatus.value = data.mcpStatus
             }
-            c.xiaozhi.getSmartHomeRelays().onSuccess { relays ->
-                xiaozhiRelays.value = relays
+            c.xiaozhi.getSmartHomeRelays().onSuccess { state ->
+                _xiaozhiSmartHomeState.value = state
+                xiaozhiRelays.value = state.relays
             }
         } catch (_: Exception) {} finally {
             _xiaozhiDashboardLoading.value = false
@@ -536,13 +556,55 @@ private suspend fun syncFirebaseSession(username: String, pass: String) {
         }
     }
 
-    fun xiaozhiToggleRelay(channel: Int, state: Boolean) = viewModelScope.launch {
-        c.xiaozhi.setRelay(channel, state).onSuccess {
-            val current = xiaozhiRelays.value.map {
-                if (it.channel == channel) it.copy(state = state) else it
-            }
-            xiaozhiRelays.value = current
+    fun xiaozhiToggleRelay(channel: Int, state: Boolean, roomId: Int? = null) = viewModelScope.launch {
+        // 1. Optimistic instant UI update
+        val updated = xiaozhiRelays.value.map {
+            if (it.channel == channel && (roomId == null || it.roomId == roomId)) it.copy(state = state) else it
         }
+        xiaozhiRelays.value = updated
+        _xiaozhiSmartHomeState.value = _xiaozhiSmartHomeState.value.copy(
+            relays = updated,
+            activeCount = updated.count { it.state }
+        )
+
+        // 2. Dispatch command to backend
+        c.xiaozhi.setRelay(channel, state, roomId).onSuccess { res ->
+            _xiaozhiSmartHomeState.value = res
+            xiaozhiRelays.value = res.relays
+        }.onFailure { err ->
+            message.value = "Gagal mengubah saklar: ${err.message}"
+            c.xiaozhi.getSmartHomeRelays().onSuccess { state ->
+                _xiaozhiSmartHomeState.value = state
+                xiaozhiRelays.value = state.relays
+            }
+        }
+    }
+
+    fun xiaozhiSetAllRelays(state: Boolean) = viewModelScope.launch {
+        val updated = xiaozhiRelays.value.map { it.copy(state = state) }
+        xiaozhiRelays.value = updated
+        _xiaozhiSmartHomeState.value = _xiaozhiSmartHomeState.value.copy(
+            relays = updated,
+            activeCount = if (state) updated.size else 0
+        )
+        c.xiaozhi.setAllRelays(state).onSuccess { res ->
+            _xiaozhiSmartHomeState.value = res
+            xiaozhiRelays.value = res.relays
+        }.onFailure { err ->
+            message.value = "Gagal mengubah semua saklar: ${err.message}"
+        }
+    }
+
+    fun xiaozhiSwitchMode(mode: String) = viewModelScope.launch {
+        _xiaozhiDashboardLoading.value = true
+        c.xiaozhi.switchSmartHomeMode(mode).onSuccess { res ->
+            _xiaozhiSmartHomeState.value = res
+            xiaozhiRelays.value = res.relays
+            message.value = "Mode Smart Home beralih ke: ${if (mode == "real") "Relay Fisik IoT" else "Simulasi Virtual"}"
+        }.onFailure { err ->
+            message.value = "Gagal beralih mode: ${err.message}"
+        }
+        _xiaozhiDashboardLoading.value = false
     }
 
 

@@ -123,7 +123,7 @@ fun XiaozhiProfileScreen(
                         if (user.createdAt.isNotBlank()) {
                             Text(
                                 text = "Bergabung ${user.createdAt.take(10)}",
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 color = NeoTokens.Muted
                             )
                         }
@@ -141,7 +141,7 @@ fun XiaozhiProfileScreen(
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = "MAC: ${user.deviceMac}",
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = NeoTokens.Dark
                             )
@@ -191,8 +191,8 @@ fun XiaozhiProfileScreen(
                             containerColor = NeoTokens.Emerald,
                             contentColor = NeoTokens.White
                         ),
-                        shape = RoundedCornerShape(8.dp),
-                        border = androidx.compose.foundation.BorderStroke(2.dp, NeoTokens.Black),
+                        shape = RoundedCornerShape(NeoTokens.ButtonCorner),
+                        border = androidx.compose.foundation.BorderStroke(NeoTokens.BorderWidth, NeoTokens.Black),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier.height(38.dp)
                     ) {
@@ -221,15 +221,15 @@ fun XiaozhiProfileScreen(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .background(NeoTokens.MintLight, RoundedCornerShape(99.dp))
-                            .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(99.dp))
+                            .background(NeoTokens.MintLight, RoundedCornerShape(NeoTokens.PillCorner))
+                            .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.PillCorner))
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
                         NeoPulseIndicator(active = true)
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = "Deteksi Otomatis",
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = NeoTokens.Dark
                         )
@@ -237,13 +237,13 @@ fun XiaozhiProfileScreen(
 
                     Box(
                         modifier = Modifier
-                            .background(NeoTokens.Gray.copy(alpha = 0.4f), RoundedCornerShape(99.dp))
-                            .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(99.dp))
+                            .background(NeoTokens.Gray.copy(alpha = 0.4f), RoundedCornerShape(NeoTokens.PillCorner))
+                            .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.PillCorner))
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
                         Text(
                             text = "${persona.totalChatsAnalyzed} Obrolan Dianalisis",
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = NeoTokens.Black
                         )
@@ -256,8 +256,8 @@ fun XiaozhiProfileScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFFF8FAFC), RoundedCornerShape(12.dp))
-                        .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(12.dp))
+                        .background(NeoTokens.Cream, RoundedCornerShape(NeoTokens.CardCorner))
+                        .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.CardCorner))
                         .padding(14.dp)
                 ) {
                     Column {
@@ -316,8 +316,8 @@ fun XiaozhiProfileScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(14.dp)
-                                .clip(RoundedCornerShape(99.dp))
-                                .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(99.dp))
+                                .clip(RoundedCornerShape(NeoTokens.PillCorner))
+                                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.PillCorner))
                         ) {
                             val introWeight = persona.personality.introvertPercent.coerceIn(5, 95).toFloat()
                             val extroWeight = persona.personality.extrovertPercent.coerceIn(5, 95).toFloat()
@@ -340,8 +340,8 @@ fun XiaozhiProfileScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Reflektif & Mandiri", fontSize = 11.sp, color = NeoTokens.Muted)
-                            Text("Sosial & Terbuka", fontSize = 11.sp, color = NeoTokens.Muted)
+                            Text("Reflektif & Mandiri", fontSize = 12.5.sp, color = NeoTokens.Muted)
+                            Text("Sosial & Terbuka", fontSize = 12.5.sp, color = NeoTokens.Muted)
                         }
                     }
                 }
@@ -428,13 +428,13 @@ fun XiaozhiProfileScreen(
                     persona.preferences.forEach { p ->
                         Box(
                             modifier = Modifier
-                                .background(NeoTokens.MintLight, RoundedCornerShape(99.dp))
-                                .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(99.dp))
+                                .background(NeoTokens.MintLight, RoundedCornerShape(NeoTokens.PillCorner))
+                                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.PillCorner))
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
                             Text(
                                 text = "${p.icon} ${p.name} ${p.percent}%",
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = NeoTokens.Dark
                             )
@@ -446,13 +446,13 @@ fun XiaozhiProfileScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFFFEF3C7), RoundedCornerShape(8.dp))
-                        .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(8.dp))
+                        .background(NeoTokens.Amber, RoundedCornerShape(NeoTokens.CardCorner))
+                        .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.CardCorner))
                         .padding(12.dp)
                 ) {
                     Text(
                         text = "💡 Terhubung ke Suara Xiaozhi: AI Xiaozhi di ESP32 Anda secara otomatis membaca data profil ini agar tanggapan suaranya selalu memahami kepribadian dan gaya bicara Anda.",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = NeoTokens.Dark,
                         lineHeight = 17.sp
                     )
@@ -484,8 +484,8 @@ fun XiaozhiProfileScreen(
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
-                                .background(Color(0xFFF8FAFC), RoundedCornerShape(12.dp))
-                                .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(12.dp)),
+                                .background(NeoTokens.Cream, RoundedCornerShape(12.dp))
+                                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.CardCorner)),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("G", fontSize = 22.sp, fontWeight = FontWeight.Black, color = NeoTokens.Blue)
@@ -500,7 +500,7 @@ fun XiaozhiProfileScreen(
                             )
                             Text(
                                 text = if (isGoogleLinked) (displayEmail ?: "Akun Google Terhubung") else "Belum ditautkan ke Google",
-                                fontSize = 12.5.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = if (isGoogleLinked) FontWeight.Bold else FontWeight.Normal,
                                 color = if (isGoogleLinked) NeoTokens.Dark else NeoTokens.Muted
                             )
@@ -511,14 +511,14 @@ fun XiaozhiProfileScreen(
                         if (isRegisteredViaGoogle) {
                             NeoBadge(
                                 text = "🔒 Akun Utama",
-                                backgroundColor = Color(0xFFFEF3C7),
-                                textColor = Color(0xFF92400E)
+                                backgroundColor = NeoTokens.Amber,
+                                textColor = NeoTokens.Dark
                             )
                         } else {
                             NeoBadge(
                                 text = "✓ Tertaut",
                                 backgroundColor = NeoTokens.MintLight,
-                                textColor = Color(0xFF065F46)
+                                textColor = NeoTokens.Dark
                             )
                         }
                     } else {
@@ -539,8 +539,8 @@ fun XiaozhiProfileScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Color(0xFFFEF3C7), RoundedCornerShape(10.dp))
-                                .border(1.5.dp, Color(0xFFD97706), RoundedCornerShape(10.dp))
+                                .background(NeoTokens.Amber, RoundedCornerShape(NeoTokens.CardCorner))
+                                .border(NeoTokens.BorderWidth, NeoTokens.Dark, RoundedCornerShape(NeoTokens.CardCorner))
                                 .padding(12.dp)
                         ) {
                             Row(verticalAlignment = Alignment.Top) {
@@ -548,9 +548,9 @@ fun XiaozhiProfileScreen(
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = "Akun ini didaftarkan langsung menggunakan Akun Google, sehingga tautan Google ini berfungsi sebagai metode masuk utama dan tidak dapat dilepaskan demi keamanan akun Anda.",
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = Color(0xFF92400E),
+                                    color = NeoTokens.Dark,
                                     lineHeight = 17.sp
                                 )
                             }
@@ -567,14 +567,14 @@ fun XiaozhiProfileScreen(
                                     containerColor = NeoTokens.White,
                                     contentColor = NeoTokens.Coral
                                 ),
-                                shape = RoundedCornerShape(8.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.5.dp, NeoTokens.Coral),
+                                shape = RoundedCornerShape(NeoTokens.ButtonCorner),
+                                border = androidx.compose.foundation.BorderStroke(NeoTokens.BorderWidth, NeoTokens.Coral),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Rounded.LinkOff, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Putuskan Tautan", fontWeight = FontWeight.Black, fontSize = 12.sp)
+                                    Text("Putuskan Tautan", fontWeight = FontWeight.Black, fontSize = 13.sp)
                                 }
                             }
                         }
@@ -587,8 +587,8 @@ fun XiaozhiProfileScreen(
                             containerColor = NeoTokens.White,
                             contentColor = NeoTokens.Blue
                         ),
-                        shape = RoundedCornerShape(8.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.5.dp, NeoTokens.Blue),
+                        shape = RoundedCornerShape(NeoTokens.ButtonCorner),
+                        border = androidx.compose.foundation.BorderStroke(NeoTokens.BorderWidth, NeoTokens.Blue),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -601,7 +601,7 @@ fun XiaozhiProfileScreen(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = "Tautkan akun Google Anda untuk memungkinkan login cepat ('Masuk dengan Google') di masa mendatang tanpa perlu mengingat password.",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = NeoTokens.Dark,
                         lineHeight = 17.sp,
                         textAlign = TextAlign.Center,
@@ -677,15 +677,15 @@ fun XiaozhiProfileScreen(
                             modifier = Modifier
                                 .background(
                                     if (isSel) NeoTokens.Yellow else NeoTokens.White,
-                                    RoundedCornerShape(99.dp)
+                                    RoundedCornerShape(NeoTokens.PillCorner)
                                 )
-                                .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(99.dp))
+                                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.PillCorner))
                                 .clickable { selectedToolCategory = key }
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
                             Text(
                                 text = label,
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = NeoTokens.Black
                             )
@@ -711,7 +711,7 @@ fun XiaozhiProfileScreen(
                     if (filteredTools.size > 15) {
                         Text(
                             text = "+ ${filteredTools.size - 15} tools lainnya aktif",
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = NeoTokens.Muted,
                             modifier = Modifier.padding(top = 4.dp)
@@ -770,7 +770,7 @@ fun XiaozhiProfileScreen(
                 )
             },
             containerColor = NeoTokens.Cream,
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(NeoTokens.CardCorner)
         )
     }
 
@@ -800,7 +800,7 @@ fun XiaozhiProfileScreen(
                 )
             },
             containerColor = NeoTokens.Cream,
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(NeoTokens.CardCorner)
         )
     }
 }
@@ -840,8 +840,8 @@ private fun PersonaMetricRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(8.dp)
-                .clip(RoundedCornerShape(99.dp))
-                .background(Color(0xFFE2E8F0))
+                .clip(RoundedCornerShape(NeoTokens.PillCorner))
+                .background(NeoTokens.Gray)
         ) {
             Box(
                 modifier = Modifier
@@ -858,8 +858,8 @@ private fun ToolCatalogItemRow(tool: XiaozhiToolItem) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFFF8FAFC), RoundedCornerShape(8.dp))
-            .border(1.dp, NeoTokens.Black.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
+            .background(NeoTokens.Cream, RoundedCornerShape(NeoTokens.CardCorner))
+            .border(NeoTokens.BorderWidth, NeoTokens.Black.copy(alpha = 0.2f), RoundedCornerShape(NeoTokens.CardCorner))
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -874,7 +874,7 @@ private fun ToolCatalogItemRow(tool: XiaozhiToolItem) {
             )
             Text(
                 text = tool.description,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 color = NeoTokens.Muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -885,7 +885,7 @@ private fun ToolCatalogItemRow(tool: XiaozhiToolItem) {
             modifier = Modifier
                 .size(10.dp)
                 .background(if (tool.enabled) NeoTokens.Emerald else NeoTokens.Coral, CircleShape)
-                .border(1.dp, NeoTokens.Black, CircleShape)
+                .border(NeoTokens.BorderWidth, NeoTokens.Black, CircleShape)
         )
     }
 }

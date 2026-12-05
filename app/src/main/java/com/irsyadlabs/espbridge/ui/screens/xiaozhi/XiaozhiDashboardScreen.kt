@@ -48,45 +48,10 @@ fun XiaozhiDashboardScreen(
 ) {
     val scrollState = rememberScrollState()
 
-    // Filter states
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedCategoryFilter by remember { mutableStateOf("Semua") }
-
-    // Tambah Materi form state
-    var showAddForm by remember { mutableStateOf(false) }
-    var newTitle by remember { mutableStateOf("") }
-    var newCategory by remember { mutableStateOf("") }
-    var newContent by remember { mutableStateOf("") }
-    var newKeywords by remember { mutableStateOf("") }
-    var newIsLiveApi by remember { mutableStateOf(false) }
-    var newApiUrl by remember { mutableStateOf("") }
-
-    // Edit Material state
-    var editingMaterial by remember { mutableStateOf<XiaozhiMaterial?>(null) }
-    var editTitle by remember { mutableStateOf("") }
-    var editCategory by remember { mutableStateOf("") }
-    var editContent by remember { mutableStateOf("") }
-    var editKeywords by remember { mutableStateOf("") }
-    var editApiUrl by remember { mutableStateOf("") }
-
     // MCP input state
     var mcpInput by remember { mutableStateOf(dashboardData.mcpStatus.tokenPreview) }
     var showDeleteMcpConfirm by remember { mutableStateOf(false) }
 
-    // Kategori input state
-    var newCategoryName by remember { mutableStateOf("") }
-
-    // Material delete confirm
-    var deletingMaterialId by remember { mutableStateOf<Int?>(null) }
-    var deletingCategoryId by remember { mutableStateOf<Int?>(null) }
-
-    // Default category if none selected or if previously selected category was deleted
-    LaunchedEffect(dashboardData.categories) {
-        if (dashboardData.categories.isNotEmpty()) {
-            if (newCategory.isBlank() || dashboardData.categories.none { it.name.equals(newCategory, ignoreCase = true) }) {
-                newCategory = dashboardData.categories.first().name
-            }
-        }
     }
 
     Column(
@@ -127,8 +92,8 @@ fun XiaozhiDashboardScreen(
                 onClick = onRefresh,
                 modifier = Modifier
                     .size(40.dp)
-                    .background(NeoTokens.White, RoundedCornerShape(10.dp))
-                    .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(10.dp))
+                    .background(NeoTokens.White, RoundedCornerShape(NeoTokens.ButtonCorner))
+                    .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.ButtonCorner))
             ) {
                 Icon(
                     Icons.Rounded.Refresh,
@@ -144,8 +109,8 @@ fun XiaozhiDashboardScreen(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .background(NeoTokens.MintLight, RoundedCornerShape(99.dp))
-                .border(2.dp, NeoTokens.Black, RoundedCornerShape(99.dp))
+                .background(NeoTokens.MintLight, RoundedCornerShape(NeoTokens.PillCorner))
+                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.PillCorner))
                 .padding(horizontal = 12.dp, vertical = 6.dp)
         ) {
             NeoPulseIndicator(active = true)
@@ -174,8 +139,8 @@ fun XiaozhiDashboardScreen(
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .background(if (!boardMac.isNullOrBlank()) NeoTokens.Emerald else NeoTokens.Gray, RoundedCornerShape(10.dp))
-                        .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(10.dp)),
+                        .background(if (!boardMac.isNullOrBlank()) NeoTokens.Emerald else NeoTokens.Gray, RoundedCornerShape(NeoTokens.CardCorner))
+                        .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.CardCorner)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -190,7 +155,7 @@ fun XiaozhiDashboardScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = "HARDWARE BOARD ESP32",
-                            fontSize = 11.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.Black,
                             color = NeoTokens.Muted
                         )
@@ -218,7 +183,7 @@ fun XiaozhiDashboardScreen(
                     )
                     Text(
                         text = if (!boardMac.isNullOrBlank()) "Board ESP32 aktif & terdaftar di akun Anda." else "Nyalakan board ESP32 Anda agar terhubung secara otomatis.",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = NeoTokens.Dark
                     )
                 }
@@ -230,7 +195,7 @@ fun XiaozhiDashboardScreen(
             Spacer(Modifier.height(16.dp))
             NeoCard(
                 modifier = Modifier.fillMaxWidth(),
-                backgroundColor = Color(0xFFFEF3C7),
+                backgroundColor = NeoTokens.Amber,
                 contentPadding = PaddingValues(14.dp)
             ) {
                 Row(verticalAlignment = Alignment.Top) {
@@ -280,7 +245,7 @@ fun XiaozhiDashboardScreen(
             StatCard(
                 title = "Pengumuman",
                 value = "${dashboardData.stats.pengumuman}",
-                bgColor = Color(0xFFFEF3C7),
+                bgColor = NeoTokens.Amber,
                 modifier = Modifier.weight(1f)
             )
             StatCard(
@@ -373,17 +338,17 @@ fun XiaozhiDashboardScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
-                            if (dashboardData.mcpStatus.connected) Color(0xFFE6F4EA)
-                            else if (dashboardData.mcpStatus.tokenSaved) Color(0xFFFEF3C7)
-                            else Color(0xFFF1F5F9),
-                            RoundedCornerShape(8.dp)
+                            if (dashboardData.mcpStatus.connected) NeoTokens.MintLight
+                            else if (dashboardData.mcpStatus.tokenSaved) NeoTokens.Amber
+                            else NeoTokens.Cream,
+                            RoundedCornerShape(NeoTokens.CardCorner)
                         )
                         .border(
-                            1.5.dp,
+                            NeoTokens.BorderWidth,
                             if (dashboardData.mcpStatus.connected) NeoTokens.Emerald
                             else if (dashboardData.mcpStatus.tokenSaved) NeoTokens.Amber
                             else NeoTokens.Gray,
-                            RoundedCornerShape(8.dp)
+                            RoundedCornerShape(NeoTokens.CardCorner)
                         )
                         .padding(10.dp)
                 ) {
@@ -475,8 +440,8 @@ fun XiaozhiDashboardScreen(
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
-                                .background(NeoTokens.Yellow, RoundedCornerShape(10.dp))
-                                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(10.dp)),
+                                .background(NeoTokens.Yellow, RoundedCornerShape(NeoTokens.CardCorner))
+                                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.CardCorner)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -504,7 +469,7 @@ fun XiaozhiDashboardScreen(
                             }
                             Text(
                                 text = "Kontrol saklar lampu dan perangkat listrik realtime",
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 color = NeoTokens.Muted
                             )
                         }
@@ -517,8 +482,8 @@ fun XiaozhiDashboardScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(if (isRealMode) Color(0xFFECFDF5) else Color(0xFFEFF6FF), RoundedCornerShape(8.dp))
-                        .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(8.dp))
+                        .background(if (isRealMode) NeoTokens.MintLight else NeoTokens.Lavender, RoundedCornerShape(NeoTokens.CardCorner))
+                        .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.CardCorner))
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -529,14 +494,14 @@ fun XiaozhiDashboardScreen(
                         Column {
                             Text(
                                 text = if (isRealMode) "RELAY FISIK IOT (ESP32)" else "SIMULASI SMART HOME VIRTUAL",
-                                fontSize = 11.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Black,
-                                color = if (isRealMode) NeoTokens.Emerald else Color(0xFF1D4ED8)
+                                color = if (isRealMode) NeoTokens.Emerald else NeoTokens.Dark
                             )
                             Text(
                                 text = if (isRealMode) "Sinkron live dengan perangkat keras ESP32 & MQTT"
                                 else "Simulasi 8 channel relay virtual Xiaozhi",
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 color = NeoTokens.Muted
                             )
                         }
@@ -544,8 +509,8 @@ fun XiaozhiDashboardScreen(
 
                     Box(
                         modifier = Modifier
-                            .background(NeoTokens.Yellow, RoundedCornerShape(6.dp))
-                            .border(1.dp, NeoTokens.Black, RoundedCornerShape(6.dp))
+                            .background(NeoTokens.Yellow, RoundedCornerShape(NeoTokens.ButtonCorner))
+                            .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.ButtonCorner))
                             .clickable {
                                 onSwitchMode(if (isRealMode) "virtual" else "real")
                             }
@@ -553,7 +518,7 @@ fun XiaozhiDashboardScreen(
                     ) {
                         Text(
                             text = if (isRealMode) "Ganti ke Virtual" else "Ganti ke Fisik",
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Black,
                             color = NeoTokens.Black
                         )
@@ -566,8 +531,8 @@ fun XiaozhiDashboardScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(NeoTokens.MintLight, RoundedCornerShape(6.dp))
-                        .border(1.dp, NeoTokens.Black, RoundedCornerShape(6.dp))
+                        .background(NeoTokens.MintLight, RoundedCornerShape(NeoTokens.CardCorner))
+                        .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.CardCorner))
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -575,9 +540,9 @@ fun XiaozhiDashboardScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Sync, contentDescription = null, tint = NeoTokens.Dark, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Live Sync Aktif (Otomatis 2 Detik)", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = NeoTokens.Dark)
+                        Text("Live Sync Aktif (Otomatis 2 Detik)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = NeoTokens.Dark)
                     }
-                    Text("Sinkron Web & Suara", fontSize = 10.sp, fontWeight = FontWeight.Medium, color = NeoTokens.Muted)
+                    Text("Sinkron Web & Suara", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = NeoTokens.Muted)
                 }
 
                 Spacer(Modifier.height(14.dp))
@@ -586,14 +551,14 @@ fun XiaozhiDashboardScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(NeoTokens.Gray, RoundedCornerShape(8.dp))
-                            .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(8.dp))
+                            .background(NeoTokens.Gray, RoundedCornerShape(NeoTokens.CardCorner))
+                            .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.CardCorner))
                             .padding(16.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "Belum ada saklar terdaftar. Tekan tombol ganti mode atau tambah di web.",
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             color = NeoTokens.Muted,
                             fontWeight = FontWeight.Medium
                         )
@@ -608,14 +573,14 @@ fun XiaozhiDashboardScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(32.dp)
-                                .background(NeoTokens.MintLight, RoundedCornerShape(6.dp))
-                                .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(6.dp))
+                                .background(NeoTokens.MintLight, RoundedCornerShape(NeoTokens.ButtonCorner))
+                                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.ButtonCorner))
                                 .clickable { onSetAllRelays(true) },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "SEMUA NYALAKAN",
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Black,
                                 color = NeoTokens.Dark
                             )
@@ -624,14 +589,14 @@ fun XiaozhiDashboardScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(32.dp)
-                                .background(NeoTokens.Gray, RoundedCornerShape(6.dp))
-                                .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(6.dp))
+                                .background(NeoTokens.Gray, RoundedCornerShape(NeoTokens.ButtonCorner))
+                                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.ButtonCorner))
                                 .clickable { onSetAllRelays(false) },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "SEMUA MATIKAN",
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Black,
                                 color = NeoTokens.Muted
                             )
@@ -667,495 +632,7 @@ fun XiaozhiDashboardScreen(
         }
 
 
-        // ── 6. Tambah Materi Form Card ──
-        NeoCard(
-            modifier = Modifier.fillMaxWidth(),
-            backgroundColor = NeoTokens.White,
-            contentPadding = PaddingValues(16.dp)
-        ) {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "Tambah Materi",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Black,
-                            color = NeoTokens.Black
-                        )
-                        Text(
-                            text = "Manual atau hubungkan endpoint API realtime.",
-                            fontSize = 14.sp,
-                            color = NeoTokens.Muted
-                        )
-                    }
-                    IconButton(onClick = { showAddForm = !showAddForm }) {
-                        Icon(
-                            if (showAddForm) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = "Toggle Add Form"
-                        )
-                    }
-                }
-
-                AnimatedVisibility(visible = showAddForm) {
-                    Column(modifier = Modifier.padding(top = 12.dp)) {
-                        NeoTextField(
-                            value = newTitle,
-                            onValueChange = { newTitle = it },
-                            label = "Judul",
-                            placeholder = "Contoh: Catatan Kuliah"
-                        )
-
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            text = "Kategori",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = NeoTokens.Black
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            dashboardData.categories.forEach { cat ->
-                                val isSelected = newCategory == cat.name
-                                Box(
-                                    modifier = Modifier
-                                        .background(
-                                            if (isSelected) NeoTokens.Yellow else NeoTokens.White,
-                                            RoundedCornerShape(8.dp)
-                                        )
-                                        .border(
-                                            1.5.dp,
-                                            NeoTokens.Black,
-                                            RoundedCornerShape(8.dp)
-                                        )
-                                        .clickable { newCategory = cat.name }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        text = cat.name,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = NeoTokens.Black
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(Modifier.height(10.dp))
-
-                        // Toggle Live API
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.clickable { newIsLiveApi = !newIsLiveApi }
-                        ) {
-                            Checkbox(
-                                checked = newIsLiveApi,
-                                onCheckedChange = { newIsLiveApi = it }
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = "Sumber API Realtime (Live JSON)",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = NeoTokens.Black
-                            )
-                        }
-
-                        if (newIsLiveApi) {
-                            Spacer(Modifier.height(6.dp))
-                            NeoTextField(
-                                value = newApiUrl,
-                                onValueChange = { newApiUrl = it },
-                                label = "Endpoint API URL",
-                                placeholder = "https://api.example.com/data"
-                            )
-                        }
-
-                        Spacer(Modifier.height(10.dp))
-                        NeoTextField(
-                            value = newContent,
-                            onValueChange = { newContent = it },
-                            label = "Isi Data",
-                            placeholder = "Tulis isi materi secara lengkap...",
-                            modifier = Modifier.height(120.dp)
-                        )
-
-                        Spacer(Modifier.height(10.dp))
-                        NeoTextField(
-                            value = newKeywords,
-                            onValueChange = { newKeywords = it },
-                            label = "Kata Kunci",
-                            placeholder = "Contoh: materi, iot, tugas"
-                        )
-
-                        Spacer(Modifier.height(14.dp))
-                        NeoButton(
-                            text = if (dashboardData.quota.materials.reached) "BATAS KUOTA TERCAPAI" else "SIMPAN MATERI",
-                            onClick = {
-                                if (newTitle.isNotBlank() && newContent.isNotBlank() && !dashboardData.quota.materials.reached) {
-                                    onCreateMaterial(
-                                        newTitle,
-                                        newCategory.ifBlank { "Umum" },
-                                        newContent,
-                                        newKeywords,
-                                        if (newIsLiveApi) newApiUrl else ""
-                                    )
-                                    newTitle = ""
-                                    newContent = ""
-                                    newKeywords = ""
-                                    newApiUrl = ""
-                                    newIsLiveApi = false
-                                    showAddForm = false
-                                }
-                            },
-                            color = if (dashboardData.quota.materials.reached) NeoTokens.Gray else NeoTokens.Emerald,
-                            textColor = NeoTokens.White,
-                            enabled = !dashboardData.quota.materials.reached && newTitle.isNotBlank() && newContent.isNotBlank()
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        // ── 7. Database Materi Section ──
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Database Materi (${dashboardData.materials.size})",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Black,
-                color = NeoTokens.Black
-            )
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        // Search bar
-        NeoTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            placeholder = "Cari data materi...",
-            label = "Pencarian"
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        // Category filter chips
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            val allCats = listOf("Semua") + dashboardData.categories.map { it.name }
-            allCats.forEach { cat ->
-                val isSel = selectedCategoryFilter == cat
-                Box(
-                    modifier = Modifier
-                        .background(
-                            if (isSel) NeoTokens.Yellow else NeoTokens.White,
-                            RoundedCornerShape(99.dp)
-                        )
-                        .border(
-                            1.5.dp,
-                            NeoTokens.Black,
-                            RoundedCornerShape(99.dp)
-                        )
-                        .clickable { selectedCategoryFilter = cat }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = cat,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = NeoTokens.Black
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        // Materials List
-        val filteredMaterials = dashboardData.materials.filter { m ->
-            val matchCat = selectedCategoryFilter == "Semua" || m.category.equals(selectedCategoryFilter, ignoreCase = true)
-            val matchQ = searchQuery.isBlank() ||
-                m.title.contains(searchQuery, ignoreCase = true) ||
-                m.content.contains(searchQuery, ignoreCase = true) ||
-                m.keywords.contains(searchQuery, ignoreCase = true)
-            matchCat && matchQ
-        }
-
-        if (filteredMaterials.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(NeoTokens.White, RoundedCornerShape(12.dp))
-                    .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(12.dp))
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Belum ada data materi yang sesuai.",
-                    fontSize = 14.sp,
-                    color = NeoTokens.Muted
-                )
-            }
-        } else {
-            filteredMaterials.forEach { mat ->
-                MaterialCard(
-                    material = mat,
-                    onEdit = {
-                        editingMaterial = mat
-                        editTitle = mat.title
-                        editCategory = mat.category
-                        editContent = mat.content
-                        editKeywords = mat.keywords
-                        editApiUrl = mat.apiUrl
-                    },
-                    onDelete = { deletingMaterialId = mat.id }
-                )
-                Spacer(Modifier.height(10.dp))
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        // ── 8. Kategori Management Card ──
-        NeoCard(
-            modifier = Modifier.fillMaxWidth(),
-            backgroundColor = NeoTokens.White,
-            contentPadding = PaddingValues(16.dp)
-        ) {
-            Column {
-                Text(
-                    text = "Kelola Kategori (${dashboardData.categories.size} item)",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Black,
-                    color = NeoTokens.Black
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        NeoTextField(
-                            value = newCategoryName,
-                            onValueChange = { newCategoryName = it },
-                            label = "Kategori Baru",
-                            placeholder = "Nama kategori baru"
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    NeoButton(
-                        text = "TAMBAH",
-                        onClick = {
-                            if (newCategoryName.isNotBlank()) {
-                                onCreateCategory(newCategoryName.trim())
-                                newCategoryName = ""
-                            }
-                        },
-                        color = NeoTokens.Yellow,
-                        textColor = NeoTokens.Black,
-                        modifier = Modifier.width(100.dp)
-                    )
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                // Categories list with delete
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    dashboardData.categories.forEach { cat ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(NeoTokens.Gray.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
-                                .border(1.dp, NeoTokens.Black.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = cat.name,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = NeoTokens.Black
-                            )
-                            if (!cat.name.trim().equals("data dari api", ignoreCase = true)) {
-                                IconButton(
-                                    onClick = { deletingCategoryId = cat.id },
-                                    modifier = Modifier.size(24.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Delete,
-                                        contentDescription = "Hapus Kategori",
-                                        tint = NeoTokens.Coral,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            } else {
-                                Text(
-                                    text = "Permanent",
-                                    fontSize = 14.sp,
-                                    color = NeoTokens.Muted
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
         Spacer(Modifier.height(36.dp))
-    }
-
-    // ── Edit Material Dialog ──
-    editingMaterial?.let { mat ->
-        AlertDialog(
-            onDismissRequest = { editingMaterial = null },
-            title = {
-                Text(
-                    text = "Edit Materi",
-                    fontWeight = FontWeight.Black,
-                    fontSize = 18.sp,
-                    color = NeoTokens.Black
-                )
-            },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    NeoTextField(
-                        value = editTitle,
-                        onValueChange = { editTitle = it },
-                        label = "Judul"
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    NeoTextField(
-                        value = editCategory,
-                        onValueChange = { editCategory = it },
-                        label = "Kategori"
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    NeoTextField(
-                        value = editApiUrl,
-                        onValueChange = { editApiUrl = it },
-                        label = "Endpoint API (Opsional)"
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    NeoTextField(
-                        value = editContent,
-                        onValueChange = { editContent = it },
-                        label = "Isi Data",
-                        placeholder = "Tulis isi materi...",
-                        modifier = Modifier.height(100.dp)
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    NeoTextField(
-                        value = editKeywords,
-                        onValueChange = { editKeywords = it },
-                        label = "Kata Kunci"
-                    )
-                }
-            },
-            confirmButton = {
-                NeoButton(
-                    text = "SIMPAN",
-                    onClick = {
-                        onUpdateMaterial(
-                            mat.id,
-                            editTitle,
-                            editCategory,
-                            editContent,
-                            editKeywords,
-                            editApiUrl
-                        )
-                        editingMaterial = null
-                    },
-                    color = NeoTokens.Emerald,
-                    textColor = NeoTokens.White
-                )
-            },
-            dismissButton = {
-                NeoButton(
-                    text = "BATAL",
-                    onClick = { editingMaterial = null },
-                    color = NeoTokens.Gray,
-                    textColor = NeoTokens.Black
-                )
-            },
-            containerColor = NeoTokens.Cream,
-            shape = RoundedCornerShape(16.dp)
-        )
-    }
-
-    // ── Delete Material Confirm ──
-    deletingMaterialId?.let { id ->
-        AlertDialog(
-            onDismissRequest = { deletingMaterialId = null },
-            title = { Text("Hapus Materi?", fontWeight = FontWeight.Black) },
-            text = { Text("Materi ini akan dihapus permanen dari knowledge base Xiaozhi.") },
-            confirmButton = {
-                NeoButton(
-                    text = "HAPUS",
-                    onClick = {
-                        onDeleteMaterial(id)
-                        deletingMaterialId = null
-                    },
-                    color = NeoTokens.Coral,
-                    textColor = NeoTokens.White
-                )
-            },
-            dismissButton = {
-                NeoButton(
-                    text = "BATAL",
-                    onClick = { deletingMaterialId = null },
-                    color = NeoTokens.Gray,
-                    textColor = NeoTokens.Black
-                )
-            }
-        )
-    }
-
-    // ── Delete Category Confirm ──
-    deletingCategoryId?.let { id ->
-        AlertDialog(
-            onDismissRequest = { deletingCategoryId = null },
-            title = { Text("Hapus Kategori?", fontWeight = FontWeight.Black) },
-            text = { Text("Kategori ini akan dihapus.") },
-            confirmButton = {
-                NeoButton(
-                    text = "HAPUS",
-                    onClick = {
-                        onDeleteCategory(id)
-                        deletingCategoryId = null
-                    },
-                    color = NeoTokens.Coral,
-                    textColor = NeoTokens.White
-                )
-            },
-            dismissButton = {
-                NeoButton(
-                    text = "BATAL",
-                    onClick = { deletingCategoryId = null },
-                    color = NeoTokens.Gray,
-                    textColor = NeoTokens.Black
-                )
-            }
-        )
     }
 
     // ── Delete MCP Confirm ──
@@ -1216,8 +693,8 @@ private fun StatCard(title: String, value: String, bgColor: Color, modifier: Mod
 private fun QuotaChip(label: String) {
     Box(
         modifier = Modifier
-            .background(NeoTokens.Gray.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-            .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(8.dp))
+            .background(NeoTokens.Gray.copy(alpha = 0.5f), RoundedCornerShape(NeoTokens.PillCorner))
+            .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.PillCorner))
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
         Text(
@@ -1229,8 +706,6 @@ private fun QuotaChip(label: String) {
     }
 }
 
-@Composable
-private fun MaterialCard(
     material: XiaozhiMaterial,
     onEdit: () -> Unit,
     onDelete: () -> Unit
@@ -1251,7 +726,7 @@ private fun MaterialCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     NeoBadge(text = material.category, backgroundColor = NeoTokens.MintLight)
                     if (material.sourceType == "api_live") {
-                        NeoBadge(text = "Realtime", backgroundColor = Color(0xFFE0F2FE))
+                        NeoBadge(text = "Realtime", backgroundColor = NeoTokens.Blue)
                     }
                 }
                 Text(
@@ -1359,13 +834,13 @@ fun RelayItemCard(
                 // Channel Tag
                 Box(
                     modifier = Modifier
-                        .background(if (isOn) NeoTokens.Mint else NeoTokens.Gray, RoundedCornerShape(6.dp))
-                        .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(6.dp))
+                        .background(if (isOn) NeoTokens.Mint else NeoTokens.Gray, RoundedCornerShape(NeoTokens.PillCorner))
+                        .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.PillCorner))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = "CH #${relay.channel}",
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Black,
                         color = NeoTokens.Black
                     )
@@ -1374,12 +849,12 @@ fun RelayItemCard(
                 // Status Pill
                 Box(
                     modifier = Modifier
-                        .background(if (isOn) NeoTokens.Emerald else NeoTokens.Dark, RoundedCornerShape(99.dp))
+                        .background(if (isOn) NeoTokens.Emerald else NeoTokens.Dark, RoundedCornerShape(NeoTokens.PillCorner))
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = if (isOn) "ON" else "OFF",
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Black,
                         color = NeoTokens.White
                     )
@@ -1401,7 +876,7 @@ fun RelayItemCard(
             // Room Name / Subtitle
             Text(
                 text = if (relay.roomName.isNotBlank()) relay.roomName else if (isOn) "Perangkat aktif" else "Mati / Standby",
-                fontSize = 11.sp,
+                fontSize = 12.5.sp,
                 fontWeight = FontWeight.Medium,
                 color = if (isOn) NeoTokens.Dark else NeoTokens.Muted,
                 maxLines = 1,
@@ -1415,8 +890,8 @@ fun RelayItemCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(34.dp)
-                    .background(if (isOn) NeoTokens.Coral else NeoTokens.Yellow, RoundedCornerShape(6.dp))
-                    .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(6.dp)),
+                    .background(if (isOn) NeoTokens.Coral else NeoTokens.Yellow, RoundedCornerShape(NeoTokens.ButtonCorner))
+                    .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.ButtonCorner)),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
@@ -1432,7 +907,7 @@ fun RelayItemCard(
                     Spacer(Modifier.width(4.dp))
                     Text(
                         text = if (isOn) "MATIKAN" else "NYALAKAN",
-                        fontSize = 11.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Black,
                         color = if (isOn) NeoTokens.White else NeoTokens.Black
                     )

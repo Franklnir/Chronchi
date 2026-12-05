@@ -213,7 +213,7 @@ fun XiaozhiAuthScreen(
                         )
                         Text(
                             text = "Mohon tunggu, menghubungkan ke server...",
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             color = NeoTokens.Dark
                         )
                     }
@@ -267,8 +267,8 @@ fun XiaozhiAuthScreen(
                             containerColor = NeoTokens.White,
                             contentColor = NeoTokens.Black
                         ),
-                        shape = RoundedCornerShape(8.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.5.dp, NeoTokens.Black),
+                        shape = RoundedCornerShape(NeoTokens.ButtonCorner),
+                        border = androidx.compose.foundation.BorderStroke(NeoTokens.BorderWidth, NeoTokens.Black),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier.padding(bottom = 14.dp)
                     ) {
@@ -334,7 +334,7 @@ fun XiaozhiAuthScreen(
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = mcpStatusText,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (mcpConnectedSuccess) NeoTokens.Emerald else NeoTokens.Coral
                             )
@@ -383,7 +383,7 @@ fun XiaozhiAuthScreen(
                         onClick = onSwitchToChronchi,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(NeoTokens.ButtonCorner),
-                        border = androidx.compose.foundation.BorderStroke(2.dp, NeoTokens.Blue),
+                        border = androidx.compose.foundation.BorderStroke(NeoTokens.BorderWidth, NeoTokens.Blue),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = NeoTokens.Blue)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -435,7 +435,7 @@ fun XiaozhiAuthScreen(
                             .fillMaxHeight()
                             .background(
                                 if (isLoginTab) (if (isChronchiMode) NeoTokens.Blue else NeoTokens.Yellow) else Color.Transparent,
-                                RoundedCornerShape(8.dp)
+                                RoundedCornerShape(NeoTokens.ButtonCorner)
                             )
                             .clickable(enabled = !isBusy) {
                                 currentTab = "login"
@@ -458,7 +458,7 @@ fun XiaozhiAuthScreen(
                             .fillMaxHeight()
                             .background(
                                 if (isRegisterTab) (if (isChronchiMode) NeoTokens.Blue else NeoTokens.Yellow) else Color.Transparent,
-                                RoundedCornerShape(8.dp)
+                                RoundedCornerShape(NeoTokens.ButtonCorner)
                             )
                             .clickable(enabled = !isBusy) {
                                 currentTab = "register"
@@ -481,7 +481,7 @@ fun XiaozhiAuthScreen(
                             .fillMaxHeight()
                             .background(
                                 if (isWifiTab) NeoTokens.Emerald else Color.Transparent,
-                                RoundedCornerShape(8.dp)
+                                RoundedCornerShape(NeoTokens.ButtonCorner)
                             )
                             .clickable(enabled = !isBusy) {
                                 currentTab = "wifi_portal"
@@ -500,7 +500,7 @@ fun XiaozhiAuthScreen(
                             Text(
                                 text = "WI-FI ESP32",
                                 fontWeight = FontWeight.Black,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.5.sp,
                                 color = if (isWifiTab) NeoTokens.White else NeoTokens.Black
                             )
                         }
@@ -561,7 +561,7 @@ fun XiaozhiAuthScreen(
 
                         Text(
                             text = "Pilih ESP32 Anda dari daftar di bawah ini untuk memulai konfigurasi Wi-Fi secara instan melalui Bluetooth LE tanpa perlu mematikan Data Seluler ponsel Anda.",
-                            fontSize = 12.5.sp,
+                            fontSize = 13.5.sp,
                             color = NeoTokens.Muted,
                             lineHeight = 17.sp
                         )
@@ -573,8 +573,8 @@ fun XiaozhiAuthScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(NeoTokens.Cream, RoundedCornerShape(10.dp))
-                                    .border(1.5.dp, NeoTokens.Black.copy(alpha = 0.2f), RoundedCornerShape(10.dp))
+                                    .background(NeoTokens.Cream, RoundedCornerShape(NeoTokens.CardCorner))
+                                    .border(NeoTokens.BorderWidth, NeoTokens.Black.copy(alpha = 0.2f), RoundedCornerShape(NeoTokens.CardCorner))
                                     .padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
@@ -599,26 +599,26 @@ fun XiaozhiAuthScreen(
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .background(NeoTokens.White, RoundedCornerShape(8.dp))
-                                                    .border(1.dp, NeoTokens.Black.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
+                                                    .background(NeoTokens.White, RoundedCornerShape(NeoTokens.CardCorner))
+                                                    .border(NeoTokens.BorderWidth, NeoTokens.Black.copy(alpha = 0.2f), RoundedCornerShape(NeoTokens.CardCorner))
                                                     .padding(10.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text(device.name, fontWeight = FontWeight.Black, fontSize = 13.sp, color = NeoTokens.Black)
-                                                    Text(device.address, fontSize = 11.sp, color = NeoTokens.Muted)
+                                                    Text(device.address, fontSize = 12.5.sp, color = NeoTokens.Muted)
                                                 }
                                                 val isConnecting = bleState == ConnectionState.CONNECTING || bleState == ConnectionState.DISCOVERING
                                                 Button(
                                                     onClick = { onConnectBle(device) },
                                                     enabled = !isConnecting,
                                                     colors = ButtonDefaults.buttonColors(containerColor = NeoTokens.Emerald),
-                                                    shape = RoundedCornerShape(6.dp),
+                                                    shape = RoundedCornerShape(NeoTokens.ButtonCorner),
                                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                                     modifier = Modifier.height(32.dp)
                                                 ) {
-                                                    Text("PAIR", fontWeight = FontWeight.Black, fontSize = 11.sp, color = NeoTokens.White)
+                                                    Text("PAIR", fontWeight = FontWeight.Black, fontSize = 12.5.sp, color = NeoTokens.White)
                                                 }
                                             }
                                         }
@@ -630,8 +630,8 @@ fun XiaozhiAuthScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(NeoTokens.Cream, RoundedCornerShape(10.dp))
-                                    .border(1.5.dp, NeoTokens.Black.copy(alpha = 0.2f), RoundedCornerShape(10.dp))
+                                    .background(NeoTokens.Cream, RoundedCornerShape(NeoTokens.CardCorner))
+                                    .border(NeoTokens.BorderWidth, NeoTokens.Black.copy(alpha = 0.2f), RoundedCornerShape(NeoTokens.CardCorner))
                                     .padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
@@ -651,7 +651,7 @@ fun XiaozhiAuthScreen(
                                         contentPadding = PaddingValues(0.dp),
                                         modifier = Modifier.height(24.dp)
                                     ) {
-                                        Text("Putuskan BLE", color = NeoTokens.Coral, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Text("Putuskan BLE", color = NeoTokens.Coral, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
 
@@ -661,18 +661,18 @@ fun XiaozhiAuthScreen(
                                         onScanWifi()
                                     },
                                     modifier = Modifier.fillMaxWidth().height(44.dp),
-                                    shape = RoundedCornerShape(8.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.5.dp, NeoTokens.Black),
+                                    shape = RoundedCornerShape(NeoTokens.ButtonCorner),
+                                    border = androidx.compose.foundation.BorderStroke(NeoTokens.BorderWidth, NeoTokens.Black),
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = NeoTokens.Black)
                                 ) {
                                     if (isScanningWifi) {
                                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = NeoTokens.Black)
                                         Spacer(Modifier.width(8.dp))
-                                        Text("MEMINDAI WI-FI...", fontWeight = FontWeight.Black, fontSize = 12.sp)
+                                        Text("MEMINDAI WI-FI...", fontWeight = FontWeight.Black, fontSize = 13.sp)
                                     } else {
                                         Icon(Icons.Rounded.WifiFind, null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text("SCAN WI-FI SEKITAR", fontWeight = FontWeight.Black, fontSize = 12.sp)
+                                        Text("SCAN WI-FI SEKITAR", fontWeight = FontWeight.Black, fontSize = 13.sp)
                                     }
                                 }
 
@@ -685,8 +685,8 @@ fun XiaozhiAuthScreen(
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .background(NeoTokens.White, RoundedCornerShape(6.dp))
-                                                    .border(1.dp, NeoTokens.Black.copy(alpha = 0.2f), RoundedCornerShape(6.dp))
+                                                    .background(NeoTokens.White, RoundedCornerShape(NeoTokens.CardCorner))
+                                                    .border(NeoTokens.BorderWidth, NeoTokens.Black.copy(alpha = 0.2f), RoundedCornerShape(NeoTokens.CardCorner))
                                                     .clickable { 
                                                         wifiSsid = net.ssid
                                                         configSent = false
@@ -703,7 +703,7 @@ fun XiaozhiAuthScreen(
                                                 Spacer(Modifier.width(10.dp))
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text(net.ssid, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = NeoTokens.Black)
-                                                    Text("${net.rssi} dBm", fontSize = 11.sp, color = NeoTokens.Muted)
+                                                    Text("${net.rssi} dBm", fontSize = 12.5.sp, color = NeoTokens.Muted)
                                                 }
                                                 if (wifiSsid == net.ssid) {
                                                     Icon(Icons.Rounded.CheckCircle, null, tint = NeoTokens.Emerald, modifier = Modifier.size(20.dp))
@@ -795,7 +795,7 @@ fun XiaozhiAuthScreen(
                                 contentColor = NeoTokens.Black
                             ),
                             shape = RoundedCornerShape(NeoTokens.ButtonCorner),
-                            border = androidx.compose.foundation.BorderStroke(2.dp, NeoTokens.Black),
+                            border = androidx.compose.foundation.BorderStroke(NeoTokens.BorderWidth, NeoTokens.Black),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp)
@@ -826,7 +826,7 @@ fun XiaozhiAuthScreen(
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 text = "ℹ️ Pendaftaran melalui Google akan menautkan akun Google Anda secara otomatis.",
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 color = NeoTokens.Muted,
                                 textAlign = TextAlign.Center,
                                 lineHeight = 16.sp
@@ -845,7 +845,7 @@ fun XiaozhiAuthScreen(
                     Box(modifier = Modifier.weight(1f).height(1.dp).background(NeoTokens.Gray))
                     Text(
                         text = if (isLoginTab) " ATAU USERNAME & PASSWORD " else " ATAU DAFTAR MANUAL ",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = NeoTokens.Muted
                     )
@@ -907,8 +907,8 @@ fun XiaozhiAuthScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(NeoTokens.Coral.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
-                                .border(1.5.dp, NeoTokens.Coral, RoundedCornerShape(8.dp))
+                                .background(NeoTokens.Coral.copy(alpha = 0.15f), RoundedCornerShape(NeoTokens.CardCorner))
+                                .border(NeoTokens.BorderWidth, NeoTokens.Coral, RoundedCornerShape(NeoTokens.CardCorner))
                                 .padding(10.dp)
                         ) {
                             Text(
@@ -1001,7 +1001,7 @@ fun XiaozhiAuthScreen(
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = "Punya ESP32 baru? Setup Wi-Fi Offline di sini ↗",
-                                fontSize = 12.5.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = NeoTokens.Emerald
                             )
@@ -1056,7 +1056,7 @@ fun XiaozhiAuthScreen(
         // App Version Footer
         Text(
             text = "Versi v1.4.6 (Build 13) • Chronchi & Xiaozhi AI",
-            fontSize = 11.5.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = NeoTokens.Muted,
             textAlign = TextAlign.Center

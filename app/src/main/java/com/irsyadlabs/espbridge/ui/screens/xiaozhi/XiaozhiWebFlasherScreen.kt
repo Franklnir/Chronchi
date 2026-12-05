@@ -251,9 +251,9 @@ fun XiaozhiWebFlasherScreen(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(12.dp)),
+                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.CardCorner)),
             colors = CardDefaults.cardColors(containerColor = NeoTokens.White),
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(NeoTokens.CardCorner)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(
@@ -268,8 +268,8 @@ fun XiaozhiWebFlasherScreen(
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
-                                .background(NeoTokens.Yellow, RoundedCornerShape(8.dp))
-                                .border(2.dp, NeoTokens.Black, RoundedCornerShape(8.dp)),
+                                .background(NeoTokens.Yellow, RoundedCornerShape(NeoTokens.CardCorner))
+                                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.CardCorner)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -288,7 +288,7 @@ fun XiaozhiWebFlasherScreen(
                             )
                             Text(
                                 text = "Flash Firmware Resmi & Monitor Serial",
-                                fontSize = 11.5.sp,
+                                fontSize = 13.sp,
                                 color = NeoTokens.Muted
                             )
                         }
@@ -296,13 +296,13 @@ fun XiaozhiWebFlasherScreen(
 
                     Box(
                         modifier = Modifier
-                            .background(if (isUsbConnected) NeoTokens.Emerald else NeoTokens.Muted, RoundedCornerShape(6.dp))
-                            .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(6.dp))
+                            .background(if (isUsbConnected) NeoTokens.Emerald else NeoTokens.Muted, RoundedCornerShape(NeoTokens.PillCorner))
+                            .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.PillCorner))
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = if (isUsbConnected) "OTG TERHUBUNG" else "OTG STANDBY",
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Black,
                             color = NeoTokens.White
                         )
@@ -315,9 +315,9 @@ fun XiaozhiWebFlasherScreen(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(12.dp)),
+                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.CardCorner)),
             colors = CardDefaults.cardColors(containerColor = NeoTokens.MintLight),
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(NeoTokens.CardCorner)
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -342,7 +342,7 @@ fun XiaozhiWebFlasherScreen(
 
                 Text(
                     text = "Gunakan Web Flasher resmi langsung dari Google Chrome / Edge ponsel via kabel OTG. Menggunakan engine EspLoader native resmi tanpa error.",
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     lineHeight = 17.sp,
                     color = NeoTokens.Dark
                 )
@@ -352,16 +352,16 @@ fun XiaozhiWebFlasherScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(44.dp)
-                        .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(8.dp)),
+                        .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.ButtonCorner)),
                     colors = ButtonDefaults.buttonColors(containerColor = NeoTokens.Emerald),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(NeoTokens.ButtonCorner)
                 ) {
                     Icon(Icons.Rounded.OpenInBrowser, contentDescription = null, tint = Color.White)
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = "BUKA WEB FLASHER RESMI (CHROME)",
                         fontWeight = FontWeight.Black,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = Color.White
                     )
                 }
@@ -372,9 +372,9 @@ fun XiaozhiWebFlasherScreen(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(12.dp)),
+                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.CardCorner)),
             colors = CardDefaults.cardColors(containerColor = NeoTokens.White),
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(NeoTokens.CardCorner)
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
@@ -391,21 +391,21 @@ fun XiaozhiWebFlasherScreen(
                     Button(
                         onClick = { scanUsbDevices() },
                         colors = ButtonDefaults.buttonColors(containerColor = NeoTokens.Yellow),
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(NeoTokens.ButtonCorner),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier.border(1.5.dp, NeoTokens.Black, RoundedCornerShape(6.dp))
+                        modifier = Modifier.border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.ButtonCorner))
                     ) {
                         Icon(Icons.Rounded.Refresh, contentDescription = null, tint = NeoTokens.Black, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Pindai Ulang", fontSize = 11.sp, fontWeight = FontWeight.Black, color = NeoTokens.Black)
+                        Text("Pindai Ulang", fontSize = 12.5.sp, fontWeight = FontWeight.Black, color = NeoTokens.Black)
                     }
                 }
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(NeoTokens.Cream, RoundedCornerShape(8.dp))
-                        .border(1.dp, NeoTokens.Black, RoundedCornerShape(8.dp))
+                        .background(NeoTokens.Cream, RoundedCornerShape(NeoTokens.CardCorner))
+                        .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.CardCorner))
                         .padding(12.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -413,13 +413,13 @@ fun XiaozhiWebFlasherScreen(
                             text = if (isUsbConnected) "Port Serial: ${connectedDeviceName ?: "ESP32 Connected"}"
                             else "Port Serial: Tidak ada perangkat serial aktif",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             color = if (isUsbConnected) NeoTokens.Emerald else NeoTokens.Muted
                         )
                         Text(
                             text = if (isUsbConnected) "Status: Siap menerima data log serial"
                             else "Colokkan kabel USB OTG ESP32 dan berikan izin akses.",
-                            fontSize = 11.sp,
+                            fontSize = 12.5.sp,
                             color = NeoTokens.Muted
                         )
                     }
@@ -431,14 +431,14 @@ fun XiaozhiWebFlasherScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Baud Rate Serial:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Baud Rate Serial:", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("115200", "230400", "921600").forEach { rate ->
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(RoundedCornerShape(NeoTokens.ButtonCorner))
                                     .background(if (baudRate == rate) NeoTokens.Yellow else NeoTokens.Cream)
-                                    .border(1.dp, NeoTokens.Black, RoundedCornerShape(6.dp))
+                                    .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.ButtonCorner))
                                     .clickable {
                                         baudRate = rate
                                         if (isUsbConnected && activeUsbDevice != null) {
@@ -447,7 +447,7 @@ fun XiaozhiWebFlasherScreen(
                                     }
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             ) {
-                                Text(rate, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(rate, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -458,16 +458,16 @@ fun XiaozhiWebFlasherScreen(
                     onClick = { showGuideDialog = true },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, NeoTokens.Black, RoundedCornerShape(8.dp)),
+                        .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.ButtonCorner)),
                     colors = ButtonDefaults.buttonColors(containerColor = NeoTokens.Cream),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(NeoTokens.ButtonCorner)
                 ) {
                     Icon(Icons.Rounded.MenuBook, contentDescription = null, tint = NeoTokens.Black)
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = "📖 Buku Panduan Pinout & Bootloader",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = NeoTokens.Black
                     )
                 }
@@ -478,9 +478,9 @@ fun XiaozhiWebFlasherScreen(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(12.dp)),
+                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.CardCorner)),
             colors = CardDefaults.cardColors(containerColor = NeoTokens.White),
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(NeoTokens.CardCorner)
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -500,11 +500,11 @@ fun XiaozhiWebFlasherScreen(
                     Button(
                         onClick = { consoleLogs.clear() },
                         colors = ButtonDefaults.buttonColors(containerColor = NeoTokens.Cream),
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(NeoTokens.ButtonCorner),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        modifier = Modifier.border(1.dp, NeoTokens.Black, RoundedCornerShape(6.dp))
+                        modifier = Modifier.border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.ButtonCorner))
                     ) {
-                        Text("🧹 Bersihkan", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = NeoTokens.Black)
+                        Text("🧹 Bersihkan", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = NeoTokens.Black)
                     }
                 }
 
@@ -512,8 +512,8 @@ fun XiaozhiWebFlasherScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(200.dp)
-                        .background(Color(0xFF090D16), RoundedCornerShape(8.dp))
-                        .border(1.5.dp, NeoTokens.Black, RoundedCornerShape(8.dp))
+                        .background(Color(0xFF090D16), RoundedCornerShape(NeoTokens.CardCorner))
+                        .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.CardCorner))
                         .padding(10.dp)
                 ) {
                     LazyColumn(
@@ -528,7 +528,7 @@ fun XiaozhiWebFlasherScreen(
                                 else if (log.contains("[ERROR]")) Color(0xFFEF4444)
                                 else Color(0xFF38BDF8),
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
+                                fontSize = 12.5.sp,
                                 lineHeight = 15.sp
                             )
                         }
@@ -555,7 +555,7 @@ fun XiaozhiWebFlasherScreen(
                     Text(
                         text = "📺 Skema PIN Layar SPI ST7789 240x280 (8-Pin):",
                         fontWeight = FontWeight.Black,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = NeoTokens.Black
                     )
                     Text(
@@ -575,7 +575,7 @@ fun XiaozhiWebFlasherScreen(
                                 "1. Hubungkan ESP32 ke ponsel via USB OTG.\n" +
                                 "2. Buka Web Flasher Resmi (tombol hijau di atas).\n" +
                                 "3. Izinkan port serial di Chrome, lalu pilih Preset dan klik Flash.",
-                        fontSize = 11.sp,
+                        fontSize = 12.5.sp,
                         fontFamily = FontFamily.Monospace,
                         lineHeight = 16.sp,
                         color = NeoTokens.Black
@@ -586,13 +586,13 @@ fun XiaozhiWebFlasherScreen(
                 Button(
                     onClick = { showGuideDialog = false },
                     colors = ButtonDefaults.buttonColors(containerColor = NeoTokens.Black),
-                    shape = RoundedCornerShape(6.dp)
+                    shape = RoundedCornerShape(NeoTokens.ButtonCorner)
                 ) {
                     Text("Tutup", fontWeight = FontWeight.Bold, color = Color.White)
                 }
             },
             containerColor = NeoTokens.White,
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(NeoTokens.CardCorner)
         )
     }
 }

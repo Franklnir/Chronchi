@@ -32,17 +32,19 @@ val mainDestinations = listOf(
 
 sealed class XiaozhiDestination(val route: String, val label: String) {
     data object Dashboard : XiaozhiDestination("xiaozhi_dashboard", "Dashboard")
+    data object Materials : XiaozhiDestination("xiaozhi_materials", "Materi")
     data object ChatHistory : XiaozhiDestination("xiaozhi_chat", "Riwayat")
     data object Flasher : XiaozhiDestination("xiaozhi_flasher", "Flasher")
-    data object UserList : XiaozhiDestination("xiaozhi_users", "Daftar User")
+    data object Playlist : XiaozhiDestination("xiaozhi_playlist", "Playlist")
     data object Profile : XiaozhiDestination("xiaozhi_profile", "Profil")
 }
 
 val xiaozhiDestinations = listOf(
     XiaozhiDestination.Dashboard,
+    XiaozhiDestination.Materials,
     XiaozhiDestination.ChatHistory,
     XiaozhiDestination.Flasher,
-    XiaozhiDestination.UserList,
+    XiaozhiDestination.Playlist,
     XiaozhiDestination.Profile
 )
 
@@ -81,22 +83,14 @@ fun XiaozhiBottomBar(
     onNavigate: (String) -> Unit
 ) {
     val items = remember(isAdmin) {
-        if (isAdmin) {
-            listOf(
-                XiaozhiDestination.Dashboard,
-                XiaozhiDestination.ChatHistory,
-                XiaozhiDestination.Flasher,
-                XiaozhiDestination.UserList,
-                XiaozhiDestination.Profile
-            )
-        } else {
-            listOf(
-                XiaozhiDestination.Dashboard,
-                XiaozhiDestination.ChatHistory,
-                XiaozhiDestination.Flasher,
-                XiaozhiDestination.Profile
-            )
-        }
+        listOf(
+            XiaozhiDestination.Dashboard,
+            XiaozhiDestination.Materials,
+            XiaozhiDestination.ChatHistory,
+            XiaozhiDestination.Flasher,
+            XiaozhiDestination.Playlist,
+            XiaozhiDestination.Profile
+        )
     }
 
     Box(
@@ -115,9 +109,10 @@ fun XiaozhiBottomBar(
                 val selected = currentRoute == item.route
                 val icon = when (item) {
                     XiaozhiDestination.Dashboard -> Icons.Rounded.Dashboard
+                    XiaozhiDestination.Materials -> Icons.Rounded.LibraryBooks
                     XiaozhiDestination.ChatHistory -> Icons.Rounded.Forum
                     XiaozhiDestination.Flasher -> Icons.Rounded.Memory
-                    XiaozhiDestination.UserList -> Icons.Rounded.People
+                    XiaozhiDestination.Playlist -> Icons.Rounded.MusicNote
                     XiaozhiDestination.Profile -> Icons.Rounded.Person
                     else -> Icons.Rounded.Circle
                 }

@@ -189,3 +189,4 @@ data class XiaozhiAdminUserItem(
     val currentTrack: String = "",
     val mcpStatus: XiaozhiAdminMcpStatus = XiaozhiAdminMcpStatus()
 )
+data class XiaozhiPlaylistTrack(val id: Int, val title: String, val artist: String, val youtubeUrl: String, val videoId: String, val duration: String, val cacheStatus: String, val cachePercent: Int, val isActive: Boolean, val playCount: Int) data class XiaozhiPlaylistData(val ownerId: Int, val total: Int, val totalPlays: Int, val activeTracksCount: Int, val disabledTracksCount: Int, val quotaEnabled: Boolean, val maxTracks: Int, val tracks: List<XiaozhiPlaylistTrack>)

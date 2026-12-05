@@ -46,7 +46,7 @@ fun Modifier.neoBackgroundPattern(): Modifier = this.then(
         .background(NeoTokens.Cream)
         .drawBehind {
             val dotRadius = 1.dp.toPx()
-            val spacing = 22.dp.toPx()
+            val spacing = 20.dp.toPx()
             
             val cols = ceil(size.width / spacing).toInt()
             val rows = ceil(size.height / spacing).toInt()
@@ -54,7 +54,7 @@ fun Modifier.neoBackgroundPattern(): Modifier = this.then(
             for (i in 0..cols) {
                 for (j in 0..rows) {
                     drawCircle(
-                        color = NeoTokens.Black,
+                        color = NeoTokens.Ink.copy(alpha = 0.14f),
                         radius = dotRadius,
                         center = Offset(i * spacing, j * spacing)
                     )
@@ -67,8 +67,8 @@ fun Modifier.neoBackgroundPattern(): Modifier = this.then(
 fun NeoCard(
     modifier: Modifier = Modifier,
     backgroundColor: Color = NeoTokens.White,
-    borderColor: Color = NeoTokens.Black,
-    shadowColor: Color = NeoTokens.Black,
+    borderColor: Color = NeoTokens.Ink,
+    shadowColor: Color = NeoTokens.Ink,
     shadowOffset: Dp = NeoTokens.ShadowOffset,
     cornerRadius: Dp = NeoTokens.CardCorner,
     contentPadding: PaddingValues = PaddingValues(16.dp),
@@ -102,7 +102,7 @@ fun NeoButton(
     enabled: Boolean = true,
     loading: Boolean = false,
     color: Color = NeoTokens.Yellow,
-    textColor: Color = NeoTokens.Black,
+    textColor: Color = NeoTokens.Ink,
     icon: ImageVector? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -126,7 +126,7 @@ fun NeoButton(
                 modifier = Modifier
                     .fillMaxSize()
                     .offset(x = offset, y = offset)
-                    .background(NeoTokens.Black, RoundedCornerShape(NeoTokens.ButtonCorner))
+                    .background(NeoTokens.Ink, RoundedCornerShape(NeoTokens.ButtonCorner))
             )
         }
         // Button surface
@@ -135,7 +135,7 @@ fun NeoButton(
                 .fillMaxSize()
                 .offset(x = if (isPressed) 3.dp else 0.dp, y = if (isPressed) 3.dp else 0.dp)
                 .background(if (enabled) color else NeoTokens.Gray, RoundedCornerShape(NeoTokens.ButtonCorner))
-                .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.ButtonCorner)),
+                .border(NeoTokens.BorderWidth, NeoTokens.Ink, RoundedCornerShape(NeoTokens.ButtonCorner)),
             contentAlignment = Alignment.Center
         ) {
             Row(
@@ -203,26 +203,26 @@ fun NeoTextField(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .offset(x = 3.dp, y = 3.dp)
-                    .background(NeoTokens.Black, RoundedCornerShape(NeoTokens.ButtonCorner))
+                    .offset(x = 4.dp, y = 4.dp)
+                    .background(NeoTokens.Ink, RoundedCornerShape(NeoTokens.InputCorner))
             )
             OutlinedTextField(
                 value = value,
                 onValueChange = onValueChange,
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text(placeholder, color = NeoTokens.Muted, fontSize = 15.sp) },
-                leadingIcon = leadingIcon?.let { { Icon(it, null, tint = NeoTokens.Black) } },
+                leadingIcon = leadingIcon?.let { { Icon(it, null, tint = NeoTokens.Ink) } },
                 trailingIcon = effectiveTrailingIcon,
                 visualTransformation = if (isPassword && !passwordVisible) PasswordVisualTransformation() else VisualTransformation.None,
                 singleLine = true,
-                shape = RoundedCornerShape(NeoTokens.ButtonCorner),
+                shape = RoundedCornerShape(NeoTokens.InputCorner),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = NeoTokens.Black,
-                    unfocusedBorderColor = NeoTokens.Black,
+                    focusedBorderColor = NeoTokens.Ink,
+                    unfocusedBorderColor = NeoTokens.Ink,
                     focusedContainerColor = NeoTokens.White,
                     unfocusedContainerColor = NeoTokens.White,
-                    focusedTextColor = NeoTokens.Black,
-                    unfocusedTextColor = NeoTokens.Black
+                    focusedTextColor = NeoTokens.Ink,
+                    unfocusedTextColor = NeoTokens.Ink
                 )
             )
         }
@@ -243,12 +243,12 @@ fun NeoBadge(
     text: String,
     modifier: Modifier = Modifier,
     backgroundColor: Color = NeoTokens.Yellow,
-    textColor: Color = NeoTokens.Black
+    textColor: Color = NeoTokens.Ink
 ) {
     Box(
         modifier = modifier
             .background(backgroundColor, RoundedCornerShape(NeoTokens.PillCorner))
-            .border(2.dp, NeoTokens.Black, RoundedCornerShape(NeoTokens.PillCorner))
+            .border(2.dp, NeoTokens.Ink, RoundedCornerShape(NeoTokens.PillCorner))
             .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
         Text(
@@ -292,7 +292,7 @@ fun NeoPulseIndicator(
             modifier = Modifier
                 .size(10.dp)
                 .background(if (active) activeColor else inactiveColor, CircleShape)
-                .border(1.5.dp, NeoTokens.Black, CircleShape)
+                .border(1.5.dp, NeoTokens.Ink, CircleShape)
         )
     }
 }
@@ -310,8 +310,8 @@ fun NeoProgressBar(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(label, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = NeoTokens.Black)
-            Text("$clamped%", fontWeight = FontWeight.Black, fontSize = 13.sp, color = NeoTokens.Black)
+            Text(label, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = NeoTokens.Ink)
+            Text("$clamped%", fontWeight = FontWeight.Black, fontSize = 13.sp, color = NeoTokens.Ink)
         }
         Spacer(Modifier.height(6.dp))
         Box(
@@ -319,7 +319,7 @@ fun NeoProgressBar(
                 .fillMaxWidth()
                 .height(18.dp)
                 .background(NeoTokens.White, RoundedCornerShape(8.dp))
-                .border(2.dp, NeoTokens.Black, RoundedCornerShape(8.dp))
+                .border(2.dp, NeoTokens.Ink, RoundedCornerShape(8.dp))
                 .padding(2.dp)
         ) {
             Box(

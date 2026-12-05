@@ -83,8 +83,8 @@ fun XiaozhiChatHistoryScreen(
                 onClick = onRefresh,
                 modifier = Modifier
                     .size(44.dp)
-                    .background(NeoTokens.White, RoundedCornerShape(12.dp))
-                    .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(12.dp))
+                    .background(NeoTokens.White, RoundedCornerShape(NeoTokens.ButtonCorner))
+                    .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.ButtonCorner))
             ) {
                 Icon(Icons.Rounded.Refresh, contentDescription = "Refresh", tint = NeoTokens.Black)
             }
@@ -104,9 +104,9 @@ fun XiaozhiChatHistoryScreen(
                 modifier = Modifier
                     .background(
                         if (chatData.mcpStatus.connected) NeoTokens.MintLight else NeoTokens.Gray.copy(alpha = 0.4f),
-                        RoundedCornerShape(99.dp)
+                        RoundedCornerShape(NeoTokens.PillCorner)
                     )
-                    .border(2.dp, NeoTokens.Black, RoundedCornerShape(99.dp))
+                    .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.PillCorner))
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 NeoPulseIndicator(active = chatData.mcpStatus.connected)
@@ -123,15 +123,15 @@ fun XiaozhiChatHistoryScreen(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .background(Color(0xFFFEF3C7), RoundedCornerShape(99.dp))
-                    .border(2.dp, NeoTokens.Black, RoundedCornerShape(99.dp))
+                    .background(NeoTokens.Amber, RoundedCornerShape(NeoTokens.PillCorner))
+                    .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.PillCorner))
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
                     text = "🔒 Arsip Permanen",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Black,
-                    color = Color(0xFF92400E)
+                    color = NeoTokens.Dark
                 )
             }
         }
@@ -158,7 +158,7 @@ fun XiaozhiChatHistoryScreen(
             ChatStatCard(
                 title = "Hari Aktif",
                 value = "${chatData.dateList.size}",
-                bgColor = Color(0xFFFEF3C7),
+                bgColor = NeoTokens.Amber,
                 modifier = Modifier.weight(1f)
             )
             ChatStatCard(
@@ -246,8 +246,8 @@ fun XiaozhiChatHistoryScreen(
                     .fillMaxWidth()
                     .weight(1f)
                     .padding(vertical = 24.dp)
-                    .background(NeoTokens.White, RoundedCornerShape(16.dp))
-                    .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(16.dp)),
+                    .background(NeoTokens.White, RoundedCornerShape(NeoTokens.CardCorner))
+                    .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.CardCorner)),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
@@ -318,9 +318,9 @@ private fun DateFilterChip(label: String, isSelected: Boolean, onClick: () -> Un
         modifier = Modifier
             .background(
                 if (isSelected) NeoTokens.Yellow else NeoTokens.White,
-                RoundedCornerShape(99.dp)
+                RoundedCornerShape(NeoTokens.PillCorner)
             )
-            .border(2.dp, NeoTokens.Black, RoundedCornerShape(99.dp))
+            .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.PillCorner))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
@@ -342,7 +342,7 @@ private fun ChatTurnItem(item: XiaozhiChatMessage) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(end = 24.dp),
-                backgroundColor = Color(0xFFE0F2FE), // Soft sky-blue
+                backgroundColor = NeoTokens.Blue, // Soft sky-blue
                 contentPadding = PaddingValues(14.dp)
             ) {
                 Column {
@@ -359,7 +359,7 @@ private fun ChatTurnItem(item: XiaozhiChatMessage) {
                         )
                         Text(
                             text = formatTime(item.createdAt),
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                             color = NeoTokens.Muted
                         )
@@ -404,7 +404,7 @@ private fun ChatTurnItem(item: XiaozhiChatMessage) {
                         }
                         Text(
                             text = formatTime(item.createdAt),
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                             color = NeoTokens.Muted
                         )
@@ -419,7 +419,7 @@ private fun ChatTurnItem(item: XiaozhiChatMessage) {
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = "Respons Otomatis AI",
-                        fontSize = 11.sp,
+                        fontSize = 12.5.sp,
                         color = NeoTokens.Muted,
                         modifier = Modifier.align(Alignment.End)
                     )
@@ -447,7 +447,7 @@ private fun ChatTurnItem(item: XiaozhiChatMessage) {
                     )
                     Text(
                         text = formatTime(item.createdAt),
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         color = NeoTokens.Muted
                     )
                 }

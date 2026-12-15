@@ -515,6 +515,7 @@ fun AppNavHost(viewModel: MainViewModel) {
             }
 
             // Web Flasher ESP32
+            composable(XiaozhiDestination.Flasher.route) {
                 val hasXiaozhiToken = !state.settings.xiaozhiAccessToken.isNullOrBlank()
                 
                 LaunchedEffect(hasXiaozhiToken) {

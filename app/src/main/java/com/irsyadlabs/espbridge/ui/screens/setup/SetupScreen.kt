@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.irsyadlabs.espbridge.MainUiState
 import com.irsyadlabs.espbridge.core.model.*
+import com.irsyadlabs.espbridge.transport.ble.BleProtocol
 import com.irsyadlabs.espbridge.transport.ble.DiscoveredBleDevice
 import com.irsyadlabs.espbridge.ui.components.*
 import com.irsyadlabs.espbridge.ui.preview.previewUiState
@@ -41,11 +42,13 @@ import kotlinx.coroutines.delay
 @Composable
 fun SetupScreen(
     state: MainUiState,
+    activeProtocol: BleProtocol = BleProtocol.ESP_BRIDGE,
     onMode: (ConnectionMode) -> Unit,
     onCompanionPair: () -> Unit,
-    onScan: () -> Unit,
+    onScan: (Boolean) -> Unit,
     onConnect: (DiscoveredBleDevice) -> Unit,
-    onSendWifiConfig: (String, String) -> Unit,
+    onPairQr: (String) -> String,
+    onPairManualMac: (String, String?) -> Boolean,
     onReconnect: () -> Unit,
     onDisconnect: () -> Unit,
     onForget: () -> Unit,
@@ -54,26 +57,69 @@ fun SetupScreen(
     val clipboard = LocalClipboardManager.current
     var revealSecret by remember { mutableStateOf(false) }
     var showScanner by remember { mutableStateOf(false) }
+    var showAllBle by remember { mutableStateOf(false) }
+    var showManualDialog by remember { mutableStateOf(false) }
+    var manualMac by remember { mutableStateOf("") }
+    var manualName by remember { mutableStateOf("Chronos Watch") }
     val connected = state.bleState == ConnectionState.CONNECTED
+    val isScanning = state.bleState == ConnectionState.SCANNING
+    val isConnecting = state.bleState == ConnectionState.CONNECTING ||
+        state.bleState == ConnectionState.DISCOVERING ||
+        state.bleState == ConnectionState.SYNCING
 
     if (showScanner) {
         BarcodeScannerDialog(
+            title = "Scan QR Jam Chronos",
+            subtitle = "Arahkan kamera ke QR Code pada layar Connect di jam Chronos atau QR WiFi",
             onResult = { result ->
                 showScanner = false
-                // Parse WiFi QR: WIFI:T:WPA;S:ssid;P:password;;
-                if (result.startsWith("WIFI:", ignoreCase = true)) {
-                    val ssid = result.substringAfter("S:").substringBefore(";")
-                    val password = result.substringAfter("P:").substringBefore(";")
-                    if (connected) {
-                        onSendWifiConfig(ssid, password)
-                    } else {
-                        clipboard.setText(AnnotatedString("WiFi: $ssid / $password"))
-                    }
-                } else {
+                val kind = onPairQr(result)
+                if (kind == "UNKNOWN") {
                     clipboard.setText(AnnotatedString(result))
                 }
             },
             onDismiss = { showScanner = false }
+        )
+    }
+
+    if (showManualDialog) {
+        AlertDialog(
+            onDismissRequest = { showManualDialog = false },
+            title = { Text("Pair via MAC Address", fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Masukkan alamat MAC Bluetooth jam (bisa dilihat di menu About pada jam Chronos).",
+                        fontSize = 13.sp,
+                        color = SketchMuted
+                    )
+                    OutlinedTextField(
+                        value = manualMac,
+                        onValueChange = { manualMac = it },
+                        label = { Text("MAC Address") },
+                        placeholder = { Text("AA:BB:CC:DD:EE:FF") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = manualName,
+                        onValueChange = { manualName = it },
+                        label = { Text("Nama Jam (Opsional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (onPairManualMac(manualMac, manualName)) {
+                        showManualDialog = false
+                    }
+                }) { Text("HUBUNGKAN", fontWeight = FontWeight.ExtraBold, color = SketchTeal) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showManualDialog = false }) { Text("BATAL") }
+            }
         )
     }
 
@@ -86,7 +132,7 @@ fun SetupScreen(
             verticalArrangement = Arrangement.spacedBy(UiTokens.SectionSpacing)
         ) {
             item {
-                SectionHeader("Hardware Setup", "Device Provisioning & Pairing")
+                SectionHeader("Pairing & Perangkat", "Hubungkan Jam Chronos atau ESP32 via QR, Scan & Companion")
             }
 
             item {
@@ -97,23 +143,39 @@ fun SetupScreen(
                                 Modifier.size(56.dp).background(if (connected) Color.White else SketchTeal.copy(alpha = 0.1f), CircleShape).border(1.2.dp, SketchTeal, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Rounded.Router, null, tint = SketchTeal, modifier = Modifier.size(28.dp))
+                                Icon(
+                                    if (activeProtocol == BleProtocol.CHRONOS && connected) Icons.Rounded.Watch else Icons.Rounded.Router,
+                                    null,
+                                    tint = SketchTeal,
+                                    modifier = Modifier.size(28.dp)
+                                )
                             }
                             Column(Modifier.padding(start = 20.dp).weight(1f)) {
                                 Text(
-                                    state.settings.trustedDeviceName ?: "No Hardware Paired",
+                                    state.settings.trustedDeviceName ?: "Belum Ada Jam Terhubung",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = SketchBorder
                                 )
                                 Text(
-                                    state.settings.trustedDeviceAddress ?: "Protocol standby",
+                                    if (connected) {
+                                        val protoName = if (activeProtocol == BleProtocol.CHRONOS) "ChronosESP32" else "ESPBridge"
+                                        "${state.settings.trustedDeviceAddress ?: ""} • $protoName"
+                                    } else {
+                                        state.settings.trustedDeviceAddress ?: "Scan QR di jam atau cari perangkat di bawah"
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = SketchMuted
                                 )
                             }
                             StatusPill(
-                                if (connected) "Linked" else if (state.bleState == ConnectionState.ERROR) "Error" else state.bleState.name.lowercase().capitalize(),
+                                when {
+                                    connected -> "Terhubung"
+                                    isConnecting -> "Menghubungkan"
+                                    isScanning -> "Mencari"
+                                    state.bleState == ConnectionState.ERROR -> "Error"
+                                    else -> "Siaga"
+                                },
                                 when {
                                     connected -> StatusTone.GOOD
                                     state.bleState == ConnectionState.ERROR -> StatusTone.ERROR
@@ -121,7 +183,7 @@ fun SetupScreen(
                                 }
                             )
                         }
-                        
+
                         if (state.bleProtocolStatus.lastError != null) {
                             Text(
                                 "STATUS: ${state.bleProtocolStatus.lastError}",
@@ -131,24 +193,25 @@ fun SetupScreen(
                                 color = SketchRed
                             )
                         }
-                        
+
                         if (state.bleRssi != null) {
                             Text(
-                                "LINK STRENGTH: ${state.bleRssi} dBm",
-                                modifier = Modifier.padding(top = 20.dp),
+                                "SINYAL: ${state.bleRssi} dBm (${rssiLabel(state.bleRssi)})",
+                                modifier = Modifier.padding(top = 16.dp),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = SketchTeal
                             )
                         }
-                        
-                        Spacer(Modifier.height(24.dp))
-                        
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+
+                        Spacer(Modifier.height(20.dp))
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (state.settings.trustedDeviceAddress != null && !connected) {
                                 PrimaryActionButton(
-                                    text = "RECONNECT",
+                                    text = if (isConnecting) "MENGHUBUNGKAN..." else "SAMBUNGKAN ULANG",
                                     onClick = onReconnect,
+                                    enabled = !isConnecting,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -159,11 +222,163 @@ fun SetupScreen(
                                     shape = RoundedCornerShape(UiTokens.SmallRadius),
                                     border = BorderStroke(1.5.dp, SketchBorder),
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = SketchBorder)
-                                ) { Text("DISCONNECT", fontWeight = FontWeight.ExtraBold) }
+                                ) { Text("PUTUSKAN", fontWeight = FontWeight.ExtraBold) }
                             }
                             if (state.settings.trustedDeviceAddress != null) {
-                                TextButton(onClick = onForget) { Text("FORGET", color = BrandRed, fontWeight = FontWeight.ExtraBold) }
+                                TextButton(onClick = onForget) { Text("LUPAKAN", color = BrandRed, fontWeight = FontWeight.ExtraBold) }
                             }
+                        }
+                    }
+                }
+            }
+
+            item { SectionHeader("Pasangkan Jam / Perangkat Baru") }
+            item {
+                PlayfulCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            PrimaryActionButton(
+                                text = "SCAN QR JAM",
+                                onClick = { showScanner = true },
+                                modifier = Modifier.weight(1f),
+                                color = SketchPeach
+                            )
+                            PrimaryActionButton(
+                                text = "COMPANION",
+                                onClick = onCompanionPair,
+                                modifier = Modifier.weight(1f),
+                                color = SketchYellow
+                            )
+                        }
+                        PrimaryActionButton(
+                            text = if (isScanning) "HENTIKAN SCAN..." else "CARI PERANGKAT SEKITAR",
+                            onClick = { onScan(showAllBle) },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = if (isScanning) SketchRed else SketchTeal
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                "Tampilkan semua perangkat BLE terdekat",
+                                fontSize = 13.sp,
+                                color = SketchBorder,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Switch(
+                                checked = showAllBle,
+                                onCheckedChange = {
+                                    showAllBle = it
+                                    if (isScanning) {
+                                        onScan(it)
+                                    }
+                                }
+                            )
+                        }
+                        TextButton(
+                            onClick = { showManualDialog = true },
+                            modifier = Modifier.align(Alignment.End)
+                        ) {
+                            Text("Masukkan MAC Address Manual", fontWeight = FontWeight.Bold, color = SketchTeal)
+                        }
+                    }
+                }
+            }
+
+            if (isScanning && state.bleDevices.isEmpty()) {
+                item {
+                    PlayfulCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp, color = SketchTeal)
+                            Text(
+                                "Mencari jam Chronos & perangkat ESP32 di sekitar...",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = SketchMuted
+                            )
+                        }
+                    }
+                }
+            }
+
+            items(state.bleDevices, key = { it.address }) { device ->
+                val isThisConnected = connected && state.settings.trustedDeviceAddress.equals(device.address, ignoreCase = true)
+                PlayfulCard(background = if (isThisConnected) Color(0xFFF1F9F8) else SketchSurface) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(44.dp).background(SketchTeal.copy(alpha = 0.08f), CircleShape).border(1.2.dp, SketchTeal.copy(alpha = 0.3f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                if (device.protocolHint == BleProtocol.CHRONOS) Icons.Rounded.Watch else Icons.Rounded.Bluetooth,
+                                null,
+                                tint = SketchTeal,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                            Text(device.name, fontWeight = FontWeight.ExtraBold, color = SketchBorder, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(device.address, style = MaterialTheme.typography.bodySmall, color = SketchMuted)
+                            Spacer(Modifier.height(4.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val badgeLabel = when (device.protocolHint) {
+                                    BleProtocol.CHRONOS -> "Chronos Watch"
+                                    BleProtocol.ESP_BRIDGE -> "ESPBridge"
+                                    null -> "BLE"
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(99.dp),
+                                    color = SketchTeal.copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        badgeLabel,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = SketchTeal
+                                    )
+                                }
+                                if (device.isBonded) {
+                                    Surface(
+                                        shape = RoundedCornerShape(99.dp),
+                                        color = SketchYellow.copy(alpha = 0.35f)
+                                    ) {
+                                        Text(
+                                            "Tersimpan",
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = SketchBorder
+                                        )
+                                    }
+                                }
+                                Text(
+                                    "${device.rssi} dBm",
+                                    fontSize = 11.sp,
+                                    color = SketchMuted,
+                                    modifier = Modifier.align(Alignment.CenterVertically)
+                                )
+                            }
+                        }
+                        TextButton(
+                            onClick = { onConnect(device) },
+                            enabled = !isConnecting && !isThisConnected
+                        ) {
+                            Text(
+                                when {
+                                    isThisConnected -> "AKTIF"
+                                    isConnecting -> "..."
+                                    else -> "HUBUNGKAN"
+                                },
+                                color = if (!isConnecting && !isThisConnected) SketchTeal else SketchMuted,
+                                fontWeight = FontWeight.ExtraBold
+                            )
                         }
                     }
                 }
@@ -174,64 +389,6 @@ fun SetupScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ModeChip("Automatic", ConnectionMode.AUTOMATIC, state.settings.connectionMode, Modifier.weight(1f), onMode)
                     ModeChip("BLE Only", ConnectionMode.BLUETOOTH_ONLY, state.settings.connectionMode, Modifier.weight(1f), onMode)
-                }
-            }
-
-            item { SectionHeader("Discovery") }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        PrimaryActionButton(
-                            text = "SCAN QR CONFIG",
-                            onClick = { showScanner = true },
-                            modifier = Modifier.weight(1f),
-                            color = SketchPeach
-                        )
-                        PrimaryActionButton(
-                            text = "COMPANION",
-                            onClick = onCompanionPair,
-                            modifier = Modifier.weight(1f),
-                            color = SketchYellow
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = onScan,
-                        modifier = Modifier.fillMaxWidth().height(UiTokens.PrimaryButtonHeight),
-                        shape = RoundedCornerShape(UiTokens.SmallRadius),
-                        border = BorderStroke(1.5.dp, SketchBorder)
-                    ) {
-                        Icon(Icons.Rounded.Search, null, modifier = Modifier.size(20.dp), tint = SketchBorder)
-                        Spacer(Modifier.width(10.dp))
-                        Text(if (state.bleState == ConnectionState.SCANNING) "SCANNING..." else "DIRECT BLE SCAN", fontWeight = FontWeight.ExtraBold, color = SketchBorder)
-                    }
-                }
-            }
-            
-            items(state.bleDevices) { device ->
-                PlayfulCard {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.size(44.dp).background(SketchTeal.copy(alpha = 0.05f), CircleShape).border(1.2.dp, SketchTeal.copy(alpha = 0.2f), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Rounded.Bluetooth, null, tint = SketchTeal, modifier = Modifier.size(20.dp))
-                        }
-                        Column(Modifier.weight(1f).padding(horizontal = 20.dp)) {
-                            Text(device.name, fontWeight = FontWeight.ExtraBold, color = SketchBorder)
-                            Text(device.address, style = MaterialTheme.typography.bodySmall, color = SketchMuted)
-                        }
-                        val isConnecting = state.bleState == ConnectionState.CONNECTING || state.bleState == ConnectionState.DISCOVERING
-                        TextButton(
-                            onClick = { onConnect(device) },
-                            enabled = !isConnecting && !connected
-                        ) { 
-                            Text(
-                                if (isConnecting) "..." else "PAIR", 
-                                color = if (!isConnecting && !connected) SketchTeal else SketchMuted, 
-                                fontWeight = FontWeight.ExtraBold
-                            ) 
-                        }
-                    }
                 }
             }
 
@@ -440,6 +597,13 @@ private fun CredentialRow(label: String, value: String, onCopy: () -> Unit) {
 
 private fun String.capitalize() = replaceFirstChar { it.uppercase() }
 
+private fun rssiLabel(rssi: Int): String = when {
+    rssi >= -60 -> "Sangat Dekat"
+    rssi >= -75 -> "Dekat"
+    rssi >= -88 -> "Sedang"
+    else -> "Jauh"
+}
+
 private fun formatCapturedTime(timestamp: Long): String = runCatching {
     Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm:ss"))
 }.getOrDefault("--:--:--")
@@ -451,7 +615,8 @@ fun SetupScreenPreview() {
         SetupScreen(
             state = previewUiState,
             onMode = {}, onCompanionPair = {}, onScan = {}, onConnect = {},
-            onSendWifiConfig = { _, _ -> },
+            onPairQr = { "UNKNOWN" },
+            onPairManualMac = { _, _ -> true },
             onReconnect = {}, onDisconnect = {}, onForget = {}, onRegenerateCredentials = {}
         )
     }

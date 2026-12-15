@@ -41,8 +41,8 @@ jobs:
         run: |
           mkdir -p output_apk
           cp app/build/outputs/apk/debug/*.apk output_apk/espbridge-xiaozhi-latest.apk
-          cp app/build/outputs/apk/debug/*.apk output_apk/Xichi-v1.6.0-debug.apk || true
-          cp app/build/outputs/apk/debug/*.apk output_apk/espbridge-xiaozhi-v1.6.0.apk || true
+          cp app/build/outputs/apk/debug/*.apk output_apk/Xichi-v1.6.1-debug.apk || true
+          cp app/build/outputs/apk/debug/*.apk output_apk/espbridge-xiaozhi-v1.6.1.apk || true
 
       - name: Upload APK to GitHub Artifacts
         uses: actions/upload-artifact@v4
@@ -54,26 +54,23 @@ jobs:
       - name: Create or Update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: "v1.6.0"
-          name: "ESPBridge & Xiaozhi AI Mobile v1.6.0"
+          tag_name: "v1.6.1"
+          name: "ESPBridge & Xiaozhi AI Mobile v1.6.1"
           draft: false
           prerelease: false
           body: |
-            ## 📱 Rilis Aplikasi Mobile ESPBridge & Xiaozhi AI v1.6.0
+            ## 📱 Rilis Aplikasi Mobile ESPBridge & Xiaozhi AI v1.6.1
             
-            Versi terbaru aplikasi Android untuk ekosistem Xiaozhi AI, ChronosESP32 & ESPBridge:
-            - **Dukungan Penuh Chronos Watch Companion (Mode Chronchi BLE)**:
-              - Tab **Watch** khusus: status baterai jam, info chip/firmware, **Sync Jam**, **Find Watch**, dan **Test Notifikasi**.
-              - **Alarm Jam** (hingga 8 slot), **QR Links** (hingga 9 slot), dan **Kontak & SOS** (BCD sync).
-              - **Setelan Jam Lengkap**: 12/24h, Raise to Wake, Quiet Hours/DND, Sleep, Sedentary, Water Reminder, dan Profil Langkah.
-              - **Cuaca Lengkap & Prakiraan**: suhu 7 hari High/Low, prakiraan per jam, UV, tekanan udara, dan nama kota.
-              - **Navigasi Google Maps + Ikon Belokan 48x48**, **Metadata Musik (Judul/Artis)**, **Notif Panggilan Masuk**, dan **Remote Camera Trigger**.
-            - **Fitur Xiaozhi AI Tetap Utuh**: Playlist YouTube, Desain Playful Neo-Brutalism, Smart Home Relay IoT, Web Flasher ESP32, dan MCP Gateway.
+            Pembaruan fitur Pairing Cerdas ala Chronos + dukungan penuh Chronos Watch:
+            - **Pairing Sekali Scan QR Jam Chronos**: Scan QR Code di menu Connect jam Chronos (`{"Name":"...","Mac":"..."}`) langsung terhubung otomatis tanpa cari manual.
+            - **Smart BLE Discovery & Auto-Fallback**: Otomatis menampilkan perangkat yang sudah tersimpan/terhubung, mendeteksi badge **Chronos Watch** vs **ESPBridge**, fallback scan otomatis jika UUID disembunyikan, toggle semua BLE, indikator kekuatan sinyal (`dBm`), dan input MAC manual.
+            - **Reconnect Cepat**: Sambung ulang langsung tanpa delay background scan.
+            - **Fitur Chronos Watch Lengkap & Xiaozhi AI Utuh**: Tab Watch (Alarm, QR Codes, Kontak & SOS, Setelan Jam, Baterai Jam, Find Watch), Cuaca 7 hari + per jam, Navigasi + ikon 48x48, Metadata Musik, dan seluruh fitur Xiaozhi AI tetap utuh.
             
             Unduh file APK di bawah ini dan instal langsung di perangkat Android Anda.
           files: |
             output_apk/espbridge-xiaozhi-latest.apk
-            output_apk/Xichi-v1.6.0-debug.apk
-            output_apk/espbridge-xiaozhi-v1.6.0.apk
+            output_apk/Xichi-v1.6.1-debug.apk
+            output_apk/espbridge-xiaozhi-v1.6.1.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

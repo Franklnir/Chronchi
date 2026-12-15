@@ -51,7 +51,9 @@ import java.util.Base64
 data class DiscoveredBleDevice(
     val address: String,
     val name: String,
-    val rssi: Int
+    val rssi: Int,
+    val protocolHint: BleProtocol? = null,
+    val isBonded: Boolean = false
 )
 
 data class OutboundBleMessage(
@@ -164,6 +166,8 @@ class BleConnectionManager(private val context: Context) {
     @Volatile private var connectionGeneration = 0
     @Volatile private var firmwareUpdateInProgress = false
     @Volatile private var trustedScanAddress: String? = null
+    @Volatile private var broadScanActive = false
+    @Volatile private var scanJob: kotlinx.coroutines.Job? = null
 
     private var pendingFrames = ArrayDeque<PendingFrame>()
     private var activeFrame: PendingFrame? = null
@@ -178,7 +182,7 @@ class BleConnectionManager(private val context: Context) {
         ActivityCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
     @SuppressLint("MissingPermission")
-    fun startScan() {
+    fun startScan(includeAllNamedDevices: Boolean = false) {
         val adapterRef = adapter
         if (adapterRef == null || !adapterRef.isEnabled) {
             _protocolStatus.value = BleProtocolStatus(lastError = "Bluetooth belum aktif")
@@ -196,37 +200,59 @@ class BleConnectionManager(private val context: Context) {
             _connectionState.value = ConnectionState.ERROR
             return
         }
-        
-        // Find if we have a trusted device in settings to enable auto-pair during scan
-        val trustedAddress = runCatching {
-            scope.launch {
-                val settings = com.irsyadlabs.espbridge.EspBridgeApp.instance.container.settings.settings.first()
-                trustedScanAddress = settings.trustedDeviceAddress
-            }
+
+        scanJob?.cancel()
+        runCatching { scanner.stopScan(scanCallback) }
+
+        scope.launch {
+            val settings = runCatching {
+                com.irsyadlabs.espbridge.EspBridgeApp.instance.container.settings.settings.first()
+            }.getOrNull()
+            trustedScanAddress = settings?.trustedDeviceAddress
         }
 
         discovered.clear()
-        _devices.value = emptyList()
+        preloadBondedAndConnectedDevices(adapterRef)
+        publishDiscoveredDevices()
+        _protocolStatus.value = _protocolStatus.value.copy(lastError = null)
         _connectionState.value = ConnectionState.SCANNING
+        broadScanActive = includeAllNamedDevices
 
-        // Scan both ESPBridge and ChronosESP32 devices
-        val filters = listOf(
-            ScanFilter.Builder().setServiceUuid(ParcelUuid(BleConstants.SERVICE_UUID)).build(),
-            ScanFilter.Builder().setServiceUuid(ParcelUuid(BleConstants.CHRONOS_SERVICE_UUID)).build()
-        )
+        val filters = if (includeAllNamedDevices) {
+            emptyList()
+        } else {
+            listOf(
+                ScanFilter.Builder().setServiceUuid(ParcelUuid(BleConstants.SERVICE_UUID)).build(),
+                ScanFilter.Builder().setServiceUuid(ParcelUuid(BleConstants.CHRONOS_SERVICE_UUID)).build()
+            )
+        }
         val settings = ScanSettings.Builder()
             .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
             .build()
-        
+
         runCatching {
             scanner.startScan(filters, settings, scanCallback)
         }.onFailure {
             _protocolStatus.value = BleProtocolStatus(lastError = "Gagal memulai scan: ${it.message}")
             _connectionState.value = ConnectionState.ERROR
+            return
         }
 
-        scope.launch {
-            delay(BleConstants.SCAN_PERIOD_MS)
+        scanJob = scope.launch {
+            if (!includeAllNamedDevices) {
+                delay(3_500L)
+                if (_connectionState.value == ConnectionState.SCANNING && discovered.isEmpty()) {
+                    // Fallback to broad named BLE scan for devices that omit service UUID in adv packet
+                    broadScanActive = true
+                    runCatching {
+                        scanner.stopScan(scanCallback)
+                        scanner.startScan(emptyList(), settings, scanCallback)
+                    }
+                }
+                delay(BleConstants.SCAN_PERIOD_MS - 3_500L)
+            } else {
+                delay(BleConstants.SCAN_PERIOD_MS)
+            }
             if (_connectionState.value == ConnectionState.SCANNING) {
                 stopScan()
             }
@@ -234,7 +260,57 @@ class BleConnectionManager(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission")
+    private fun preloadBondedAndConnectedDevices(adapterRef: BluetoothAdapter) {
+        if (!hasConnectPermission()) return
+        val gattConnected = runCatching {
+            manager?.getConnectedDevices(BluetoothProfile.GATT).orEmpty()
+        }.getOrDefault(emptyList())
+        val bonded = runCatching { adapterRef.bondedDevices.orEmpty().toList() }.getOrDefault(emptyList())
+
+        (gattConnected + bonded).forEach { device ->
+            val name = runCatching { device.name }.getOrNull()?.takeIf { it.isNotBlank() } ?: return@forEach
+            val hint = inferProtocolHint(name, null)
+            if (hint != null || device in gattConnected) {
+                discovered.putIfAbsent(
+                    device.address,
+                    DiscoveredBleDevice(
+                        address = device.address,
+                        name = name,
+                        rssi = -55,
+                        protocolHint = hint,
+                        isBonded = device in bonded
+                    )
+                )
+            }
+        }
+    }
+
+    private fun publishDiscoveredDevices() {
+        _devices.value = discovered.values.toList().sortedWith(
+            compareByDescending<DiscoveredBleDevice> { it.protocolHint != null }
+                .thenByDescending { it.isBonded }
+                .thenByDescending { it.rssi }
+        )
+    }
+
+    private fun inferProtocolHint(name: String, serviceUuids: List<ParcelUuid>?): BleProtocol? {
+        if (serviceUuids != null) {
+            if (serviceUuids.any { it.uuid == BleConstants.CHRONOS_SERVICE_UUID }) return BleProtocol.CHRONOS
+            if (serviceUuids.any { it.uuid == BleConstants.SERVICE_UUID }) return BleProtocol.ESP_BRIDGE
+        }
+        val lower = name.lowercase()
+        return when {
+            lower.contains("chronos") || lower.contains("watch") -> BleProtocol.CHRONOS
+            lower.contains("xichi") || lower.contains("espbridge") || lower.contains("chronchi") -> BleProtocol.ESP_BRIDGE
+            else -> null
+        }
+    }
+
+    @SuppressLint("MissingPermission")
     fun stopScan() {
+        scanJob?.cancel()
+        scanJob = null
+        broadScanActive = false
         if (!hasScanPermission()) return
         runCatching { adapter?.bluetoothLeScanner?.stopScan(scanCallback) }
         trustedScanAddress = null
@@ -269,15 +345,31 @@ class BleConnectionManager(private val context: Context) {
         @SuppressLint("MissingPermission")
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             val device = result.device
-            val displayName = runCatching { device.name }.getOrNull()
-                ?: result.scanRecord?.deviceName
-                ?: "ESP Device"
-            val item = DiscoveredBleDevice(device.address, displayName, result.rssi)
-            
-            // Ensure no duplicates by using the map properly
+            val rawName = runCatching { device.name }.getOrNull() ?: result.scanRecord?.deviceName
+            val serviceUuids = result.scanRecord?.serviceUuids
+            val hint = inferProtocolHint(rawName.orEmpty(), serviceUuids)
+            if (broadScanActive && rawName.isNullOrBlank() && hint == null) {
+                return
+            }
+            val displayName = rawName?.takeIf { it.isNotBlank() } ?: when (hint) {
+                BleProtocol.CHRONOS -> "Chronos Watch"
+                BleProtocol.ESP_BRIDGE -> "ESPBridge Device"
+                null -> "BLE Device"
+            }
+            val bonded = if (hasConnectPermission()) {
+                runCatching { device.bondState == BluetoothDevice.BOND_BONDED }.getOrDefault(false)
+            } else false
+            val item = DiscoveredBleDevice(
+                address = device.address,
+                name = displayName,
+                rssi = result.rssi,
+                protocolHint = hint,
+                isBonded = bonded
+            )
+
             discovered[item.address] = item
-            _devices.value = discovered.values.toList().sortedByDescending { it.rssi }
-            
+            publishDiscoveredDevices()
+
             val trusted = trustedScanAddress
             if (trusted != null && trusted.equals(item.address, ignoreCase = true)) {
                 stopScan()

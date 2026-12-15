@@ -27,7 +27,9 @@ import com.irsyadlabs.espbridge.data.firmware.FirmwareUpdateState
 import com.irsyadlabs.espbridge.data.xiaozhi.*
 import com.irsyadlabs.espbridge.service.DeviceConnectionService
 import com.irsyadlabs.espbridge.transport.ble.BleProtocol
+import com.irsyadlabs.espbridge.transport.ble.ChronosPairingParser
 import com.irsyadlabs.espbridge.transport.ble.DiscoveredBleDevice
+import com.irsyadlabs.espbridge.transport.ble.PairingQrPayload
 import com.irsyadlabs.espbridge.transport.ble.BleProtocolStatus
 import com.irsyadlabs.espbridge.transport.ble.ConnectedDeviceInfo
 import com.irsyadlabs.espbridge.transport.ble.DiscoveredWifiNetwork
@@ -811,20 +813,70 @@ private suspend fun syncFirebaseSession(username: String, pass: String) {
         c.router.sendFirebaseStatusRequest()
     }
 
-    fun scanBle() = viewModelScope.launch {
-        c.ble.startScan()
+    fun scanBle(includeAllDevices: Boolean = false) = viewModelScope.launch {
+        if (uiState.value.bleState == ConnectionState.SCANNING) {
+            c.ble.stopScan()
+        } else {
+            c.ble.startScan(includeAllNamedDevices = includeAllDevices)
+        }
     }
 
     fun connect(device: DiscoveredBleDevice) = viewModelScope.launch {
         c.settings.setTrustedDevice(device.address, device.name)
-        c.ble.connect(device.address)
+        c.companionAssociation.startObservingPresence(device.address)
+        c.ble.connect(device.address, isAutoConnect = false)
         startBackgroundServiceIfEnabled()
+    }
+
+    fun pairFromQr(rawQr: String): String {
+        return when (val parsed = ChronosPairingParser.parseQr(rawQr)) {
+            is PairingQrPayload.WatchDevice -> {
+                val displayName = parsed.name ?: "Chronos Watch"
+                viewModelScope.launch {
+                    c.settings.setTrustedDevice(parsed.address, displayName)
+                    c.companionAssociation.startObservingPresence(parsed.address)
+                    c.ble.connect(parsed.address, isAutoConnect = false)
+                    startBackgroundServiceIfEnabled()
+                }
+                showMessage("Menghubungkan ke $displayName (${parsed.address})...")
+                "WATCH"
+            }
+            is PairingQrPayload.WifiConfig -> {
+                if (c.ble.isConnected()) {
+                    sendWifiConfig(parsed.ssid, parsed.password)
+                    showMessage("Mengirim konfigurasi WiFi ${parsed.ssid}...")
+                } else {
+                    showMessage("QR WiFi terbaca (${parsed.ssid}). Hubungkan perangkat terlebih dahulu.")
+                }
+                "WIFI"
+            }
+            null -> {
+                showMessage("QR tidak dikenali sebagai QR jam Chronos atau WiFi.")
+                "UNKNOWN"
+            }
+        }
+    }
+
+    fun pairManualMac(macInput: String, nameInput: String? = null): Boolean {
+        val normalized = ChronosPairingParser.normalizeMac(macInput) ?: run {
+            showMessage("Format MAC tidak valid (contoh: AA:BB:CC:DD:EE:FF).")
+            return false
+        }
+        val displayName = nameInput?.trim()?.takeIf { it.isNotBlank() } ?: "Chronos Watch"
+        viewModelScope.launch {
+            c.settings.setTrustedDevice(normalized, displayName)
+            c.companionAssociation.startObservingPresence(normalized)
+            c.ble.connect(normalized, isAutoConnect = false)
+            startBackgroundServiceIfEnabled()
+        }
+        showMessage("Menghubungkan ke $displayName ($normalized)...")
+        return true
     }
 
     fun reconnect() = viewModelScope.launch {
         val s = c.settings.settings.first()
         val address = s.trustedDeviceAddress ?: return@launch
-        c.ble.reconnect(address)
+        c.ble.connect(address, isAutoConnect = false)
         startBackgroundServiceIfEnabled()
     }
 
@@ -834,7 +886,11 @@ private suspend fun syncFirebaseSession(username: String, pass: String) {
     }
 
     fun forgetDevice() = viewModelScope.launch {
+        val prevAddress = c.settings.settings.first().trustedDeviceAddress
         c.settings.setTrustedDevice(null, null)
+        if (!prevAddress.isNullOrBlank()) {
+            c.companionAssociation.disassociate(prevAddress)
+        }
         c.ble.disconnect()
         getApplication<Application>().stopService(Intent(getApplication(), DeviceConnectionService::class.java))
     }

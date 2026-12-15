@@ -684,6 +684,14 @@ fun AppNavHost(viewModel: MainViewModel) {
                     onFindWatch = viewModel::findChronosWatch,
                     onSyncNow = viewModel::syncChronosNow,
                     onTestNotification = viewModel::sendChronosTestNotification,
+                    onOpenSetup = {
+                        navController.navigate(MainDestination.Setup.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onPairQr = viewModel::pairFromQr,
                     onSetCameraReady = viewModel::setChronosCameraReady,
                     onSaveAlarms = viewModel::saveAndSyncChronosAlarms,
                     onSaveQrLinks = viewModel::saveAndSyncChronosQrLinks,
@@ -693,13 +701,16 @@ fun AppNavHost(viewModel: MainViewModel) {
             }
 
             composable(MainDestination.Setup.route) {
+                val activeProtocol by viewModel.activeBleProtocol.collectAsState()
                 SetupScreen(
                     state = state,
+                    activeProtocol = activeProtocol,
                     onMode = viewModel::setConnectionMode,
                     onCompanionPair = beginCompanionPairing,
                     onScan = viewModel::scanBle,
                     onConnect = viewModel::connect,
-                    onSendWifiConfig = { ssid, password -> viewModel.sendWifiConfig(ssid, password) },
+                    onPairQr = viewModel::pairFromQr,
+                    onPairManualMac = viewModel::pairManualMac,
                     onReconnect = viewModel::reconnect,
                     onDisconnect = viewModel::disconnect,
                     onForget = viewModel::forgetDevice,

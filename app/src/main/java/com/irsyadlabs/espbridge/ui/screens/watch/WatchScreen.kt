@@ -45,6 +45,8 @@ fun WatchScreen(
     onFindWatch: () -> Unit,
     onSyncNow: () -> Unit,
     onTestNotification: () -> Unit,
+    onOpenSetup: () -> Unit,
+    onPairQr: (String) -> String,
     onSetCameraReady: (Boolean) -> Unit,
     onSaveAlarms: (List<ChronosAlarm>) -> Unit,
     onSaveQrLinks: (List<ChronosQrLink>) -> Unit,
@@ -52,7 +54,20 @@ fun WatchScreen(
     onSaveWatchSettings: (ChronosWatchSettings) -> Unit
 ) {
     var selectedTab by remember { mutableStateOf(WatchTab.OVERVIEW) }
+    var showQrScanner by remember { mutableStateOf(false) }
     val connected = state.bleState == ConnectionState.CONNECTED
+
+    if (showQrScanner) {
+        BarcodeScannerDialog(
+            title = "Scan QR Jam Chronos",
+            subtitle = "Arahkan kamera ke QR Code pada menu Connect di jam Chronos",
+            onResult = { raw ->
+                showQrScanner = false
+                onPairQr(raw)
+            },
+            onDismiss = { showQrScanner = false }
+        )
+    }
 
     MainScreenColumn(
         modifier = Modifier.padding(horizontal = UiTokens.HorizontalPadding)
@@ -76,7 +91,9 @@ fun WatchScreen(
                     lastCameraTriggerAt = lastCameraTriggerAt,
                     onFindWatch = onFindWatch,
                     onSyncNow = onSyncNow,
-                    onTestNotification = onTestNotification
+                    onTestNotification = onTestNotification,
+                    onOpenSetup = onOpenSetup,
+                    onOpenQrScanner = { showQrScanner = true }
                 )
             }
 
@@ -169,7 +186,9 @@ private fun WatchSummaryCard(
     lastCameraTriggerAt: Long?,
     onFindWatch: () -> Unit,
     onSyncNow: () -> Unit,
-    onTestNotification: () -> Unit
+    onTestNotification: () -> Unit,
+    onOpenSetup: () -> Unit,
+    onOpenQrScanner: () -> Unit
 ) {
     val dev = state.connectedDevice
     PlayfulCard(background = if (connected) Color(0xFFF1F9F8) else SketchSurface) {
@@ -287,6 +306,24 @@ private fun WatchSummaryCard(
                 )
             }
 
+            if (!connected) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PrimaryActionButton(
+                        text = "SCAN QR JAM",
+                        onClick = onOpenQrScanner,
+                        modifier = Modifier.weight(1f),
+                        color = SketchPeach
+                    )
+                    PrimaryActionButton(
+                        text = "CARI / PAIR JAM",
+                        onClick = onOpenSetup,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)

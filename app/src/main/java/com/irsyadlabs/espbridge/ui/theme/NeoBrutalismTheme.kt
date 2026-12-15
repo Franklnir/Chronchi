@@ -20,6 +20,7 @@ object NeoTokens {
     // Neutrals for Playful Theme
     val Dark = Color(0xFF264653) // Deep blue-gray instead of harsh black
     val Black = Color(0xFF073B4C) // Very dark blue for text and borders
+    val Ink = Color(0xFF073B4C) // Alias for dark ink borders/shadows
     val White = Color(0xFFFFFFFF) 
     val Cream = Color(0xFFF9F8F8) // Very soft off-white/cream
     val Gray = Color(0xFFE2E8F0) 

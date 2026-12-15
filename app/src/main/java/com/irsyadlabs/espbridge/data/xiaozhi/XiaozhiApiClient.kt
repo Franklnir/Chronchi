@@ -772,12 +772,84 @@ class XiaozhiApiClient(
 
         return code to responseText
     }
-}
-    suspend fun getPlaylist(accessToken: String): Result<XiaozhiPlaylistData> = withContext(Dispatchers.IO) { val (code, response) = executeRequest(" /api/v1/playlist\, \GET\, token = accessToken); if (code in 200..299 && response != null) { try { val json = org.json.JSONObject(response); val tracksArr = json.optJSONArray(\tracks\) ?: org.json.JSONArray(); val list = mutableListOf<XiaozhiPlaylistTrack>(); for (i in 0 until tracksArr.length()) { val t = tracksArr.getJSONObject(i); list.add(XiaozhiPlaylistTrack(id = t.optInt(\id\), title = t.optString(\title\, \\), artist = t.optString(\artist\, \\), youtubeUrl = t.optString(\youtube_url\, \\), videoId = t.optString(\video_id\, \\), duration = t.optString(\duration\, \0:00\), cacheStatus = t.optString(\cache_status\, \uncached\), cachePercent = t.optInt(\cache_percent\, 0), isActive = t.optBoolean(\is_active\, true), playCount = t.optInt(\play_count\, 0))) }; val data = XiaozhiPlaylistData(ownerId = json.optInt(\owner_id\), total = json.optInt(\total\), totalPlays = json.optInt(\total_plays\), activeTracksCount = json.optInt(\active_tracks_count\), disabledTracksCount = json.optInt(\disabled_tracks_count\), quotaEnabled = json.optBoolean(\quota_enabled\), maxTracks = json.optInt(\max_tracks\), tracks = list); Result.success(data) } catch (e: Exception) { Result.failure(Exception(\Failed to parse playlist\)) } } else { Result.failure(Exception(\Failed to fetch playlist\)) } }
-    suspend fun addPlaylistTrack(accessToken: String, youtubeUrl: String, title: String = " \, artist: String = \\): Result<Boolean> = withContext(Dispatchers.IO) { val payload = org.json.JSONObject().apply { put(\youtube_url\, youtubeUrl); put(\title\, title); put(\artist\, artist) }; val (code, response) = executeRequest(\/api/v1/playlist\, \POST\, payload.toString(), token = accessToken); if (code in 200..299) Result.success(true) else Result.failure(Exception(\Gagal\)) }
-    suspend fun deletePlaylistTrack(accessToken: String, trackId: Int): Result<Boolean> = withContext(Dispatchers.IO) { val (code, response) = executeRequest("/api/v1/playlist/$trackId", "DELETE", token = accessToken); if (code in 200..299) Result.success(true) else Result.failure(Exception("Gagal")) }
+
+    suspend fun getPlaylist(accessToken: String): Result<XiaozhiPlaylistData> = withContext(Dispatchers.IO) {
+        val (code, response) = executeRequest("/api/v1/playlist", "GET", token = accessToken)
+        if (code in 200..299 && response != null) {
+            try {
+                val json = JSONObject(response)
+                val tracksArr = json.optJSONArray("tracks") ?: org.json.JSONArray()
+                val list = mutableListOf<XiaozhiPlaylistTrack>()
+                for (i in 0 until tracksArr.length()) {
+                    val t = tracksArr.getJSONObject(i)
+                    list.add(
+                        XiaozhiPlaylistTrack(
+                            id = t.optInt("id"),
+                            title = t.optString("title", ""),
+                            artist = t.optString("artist", ""),
+                            youtubeUrl = t.optString("youtube_url", ""),
+                            videoId = t.optString("video_id", ""),
+                            duration = t.optString("duration", "0:00"),
+                            cacheStatus = t.optString("cache_status", "uncached"),
+                            cachePercent = t.optInt("cache_percent", 0),
+                            isActive = t.optBoolean("is_active", true),
+                            playCount = t.optInt("play_count", 0)
+                        )
+                    )
+                }
+                val data = XiaozhiPlaylistData(
+                    ownerId = json.optInt("owner_id"),
+                    total = json.optInt("total"),
+                    totalPlays = json.optInt("total_plays"),
+                    activeTracksCount = json.optInt("active_tracks_count"),
+                    disabledTracksCount = json.optInt("disabled_tracks_count"),
+                    quotaEnabled = json.optBoolean("quota_enabled"),
+                    maxTracks = json.optInt("max_tracks"),
+                    tracks = list
+                )
+                Result.success(data)
+            } catch (_: Exception) {
+                Result.failure(Exception("Failed to parse playlist"))
+            }
+        } else {
+            Result.failure(Exception(parseErrorMessage(response) ?: "Failed to fetch playlist ($code)"))
+        }
+    }
+
+    suspend fun addPlaylistTrack(
+        accessToken: String,
+        youtubeUrl: String,
+        title: String = "",
+        artist: String = ""
+    ): Result<Boolean> = withContext(Dispatchers.IO) {
+        val payload = JSONObject().apply {
+            put("youtube_url", youtubeUrl)
+            put("title", title)
+            put("artist", artist)
+        }
+        val (code, response) = executeRequest("/api/v1/playlist", "POST", payload.toString(), token = accessToken)
+        if (code in 200..299) {
+            Result.success(true)
+        } else {
+            Result.failure(Exception(parseErrorMessage(response) ?: "Gagal menambahkan lagu ($code)"))
+        }
+    }
+
+    suspend fun deletePlaylistTrack(accessToken: String, trackId: Int): Result<Boolean> = withContext(Dispatchers.IO) {
+        val (code, response) = executeRequest("/api/v1/playlist/$trackId", "DELETE", token = accessToken)
+        if (code in 200..299) {
+            Result.success(true)
+        } else {
+            Result.failure(Exception(parseErrorMessage(response) ?: "Gagal menghapus lagu ($code)"))
+        }
+    }
 
     suspend fun playPlaylistTrack(accessToken: String, trackId: Int): Result<Boolean> = withContext(Dispatchers.IO) {
         val (code, response) = executeRequest("/api/v1/playlist/$trackId/play", "POST", "{}", token = accessToken)
-        if (code in 200..299) Result.success(true) else Result.failure(Exception(parseErrorMessage(response) ?: "Gagal play track ($code)"))
+        if (code in 200..299) {
+            Result.success(true)
+        } else {
+            Result.failure(Exception(parseErrorMessage(response) ?: "Gagal play track ($code)"))
+        }
     }
+}

@@ -36,11 +36,6 @@ fun XiaozhiDashboardScreen(
     onToggleRelay: (channel: Int, state: Boolean, roomId: Int?) -> Unit = { _, _, _ -> },
     onSetAllRelays: (state: Boolean) -> Unit = {},
     onSwitchMode: (mode: String) -> Unit = {},
-    onCreateMaterial: (title: String, category: String, content: String, keywords: String, apiUrl: String) -> Unit,
-    onUpdateMaterial: (id: Int, title: String, category: String, content: String, keywords: String, apiUrl: String) -> Unit,
-    onDeleteMaterial: (id: Int) -> Unit,
-    onCreateCategory: (name: String) -> Unit,
-    onDeleteCategory: (id: Int) -> Unit,
     onSaveMcpToken: (token: String) -> Unit,
     onReconnectMcp: () -> Unit,
     onDeleteMcpToken: () -> Unit,
@@ -51,8 +46,6 @@ fun XiaozhiDashboardScreen(
     // MCP input state
     var mcpInput by remember { mutableStateOf(dashboardData.mcpStatus.tokenPreview) }
     var showDeleteMcpConfirm by remember { mutableStateOf(false) }
-
-    }
 
     Column(
         modifier = Modifier
@@ -705,107 +698,6 @@ private fun QuotaChip(label: String) {
         )
     }
 }
-
-    material: XiaozhiMaterial,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
-) {
-    var isExpanded by remember { mutableStateOf(false) }
-
-    NeoCard(
-        modifier = Modifier.fillMaxWidth(),
-        backgroundColor = NeoTokens.White,
-        contentPadding = PaddingValues(14.dp)
-    ) {
-        Column {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    NeoBadge(text = material.category, backgroundColor = NeoTokens.MintLight)
-                    if (material.sourceType == "api_live") {
-                        NeoBadge(text = "Realtime", backgroundColor = NeoTokens.Blue)
-                    }
-                }
-                Text(
-                    text = "ID #${material.id}",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = NeoTokens.Muted
-                )
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            Text(
-                text = material.title,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Black,
-                color = NeoTokens.Black
-            )
-
-            if (material.keywords.isNotBlank()) {
-                Text(
-                    text = "Kata Kunci: ${material.keywords}",
-                    fontSize = 14.sp,
-                    color = NeoTokens.Muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(Modifier.height(6.dp))
-
-            if (material.sourceType == "api_live" && material.apiLabel.isNotBlank()) {
-                Text(
-                    text = "Endpoint: ${material.apiLabel}",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = NeoTokens.Blue
-                )
-            }
-
-            Text(
-                text = material.content,
-                fontSize = 14.sp,
-                color = NeoTokens.Dark,
-                maxLines = if (isExpanded) Int.MAX_VALUE else 3,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            if (material.content.length > 120) {
-                Text(
-                    text = if (isExpanded) "Tampilkan lebih sedikit" else "Baca selengkapnya...",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = NeoTokens.Blue,
-                    modifier = Modifier
-                        .clickable { isExpanded = !isExpanded }
-                        .padding(top = 2.dp)
-                )
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(onClick = onEdit) {
-                    Text("Edit", fontWeight = FontWeight.Bold, color = NeoTokens.Blue)
-                }
-                Spacer(Modifier.width(4.dp))
-                TextButton(onClick = onDelete) {
-                    Text("Hapus", fontWeight = FontWeight.Bold, color = NeoTokens.Coral)
-                }
-            }
-        }
-    }
-}
-
 
 @Composable
 fun RelayItemCard(

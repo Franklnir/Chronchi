@@ -896,14 +896,59 @@ private suspend fun syncFirebaseSession(username: String, pass: String) {
         c.cloud.registerDevice(uid, creds.deviceId)
     }
 
+    private val _xiaozhiPlaylist = MutableStateFlow<XiaozhiPlaylistData?>(null)
+    val xiaozhiPlaylist: StateFlow<XiaozhiPlaylistData?> = _xiaozhiPlaylist
+
+    private val _xiaozhiPlaylistLoading = MutableStateFlow(false)
+    val xiaozhiPlaylistLoading: StateFlow<Boolean> = _xiaozhiPlaylistLoading
+
+    fun loadXiaozhiPlaylist() = viewModelScope.launch {
+        _xiaozhiPlaylistLoading.value = true
+        try {
+            c.xiaozhi.getPlaylist()
+                .onSuccess { data -> _xiaozhiPlaylist.value = data }
+                .onFailure { err ->
+                    _xiaozhiPlaylist.value = null
+                    showMessage(err.localizedMessage ?: "Gagal memuat playlist.")
+                }
+        } finally {
+            _xiaozhiPlaylistLoading.value = false
+        }
+    }
+
+    fun addXiaozhiPlaylistTrack(youtubeUrl: String, title: String = "", artist: String = "") = viewModelScope.launch {
+        _xiaozhiPlaylistLoading.value = true
+        c.xiaozhi.addPlaylistTrack(youtubeUrl, title, artist)
+            .onSuccess { loadXiaozhiPlaylist() }
+            .onFailure { err ->
+                _xiaozhiPlaylistLoading.value = false
+                showMessage(err.localizedMessage ?: "Gagal menambahkan lagu.")
+            }
+    }
+
+    fun deleteXiaozhiPlaylistTrack(trackId: Int) = viewModelScope.launch {
+        _xiaozhiPlaylistLoading.value = true
+        c.xiaozhi.deletePlaylistTrack(trackId)
+            .onSuccess { loadXiaozhiPlaylist() }
+            .onFailure { err ->
+                _xiaozhiPlaylistLoading.value = false
+                showMessage(err.localizedMessage ?: "Gagal menghapus lagu.")
+            }
+    }
+
+    fun playXiaozhiPlaylistTrack(trackId: Int) = viewModelScope.launch {
+        _xiaozhiPlaylistLoading.value = true
+        c.xiaozhi.playPlaylistTrack(trackId)
+            .onSuccess { loadXiaozhiPlaylist() }
+            .onFailure { err ->
+                _xiaozhiPlaylistLoading.value = false
+                showMessage(err.localizedMessage ?: "Gagal memutar lagu.")
+            }
+    }
+
     private fun startBackgroundServiceIfEnabled() {
         if (!PermissionUtils.bluetoothGranted(getApplication())) return
         val intent = Intent(getApplication(), DeviceConnectionService::class.java)
         runCatching { ContextCompat.startForegroundService(getApplication(), intent) }
     }
 }
-    private val _xiaozhiPlaylist = MutableStateFlow<XiaozhiPlaylistData?>(null); val xiaozhiPlaylist: StateFlow<XiaozhiPlaylistData?> = _xiaozhiPlaylist; private val _xiaozhiPlaylistLoading = MutableStateFlow(false); val xiaozhiPlaylistLoading: StateFlow<Boolean> = _xiaozhiPlaylistLoading
-    fun loadXiaozhiPlaylist() = viewModelScope.launch { _xiaozhiPlaylistLoading.value = true; val container = appContainer as? com.irsyadlabs.espbridge.AppContainer ?: return@launch; container.xiaozhi.getPlaylist(xiaozhiAccessToken.value ?: " \).onSuccess { data -> _xiaozhiPlaylist.value = data }.onFailure { _xiaozhiPlaylist.value = null }; _xiaozhiPlaylistLoading.value = false }
-    fun addXiaozhiPlaylistTrack(youtubeUrl: String, title: String = " \, artist: String = \\) = viewModelScope.launch { _xiaozhiPlaylistLoading.value = true; val container = appContainer as? com.irsyadlabs.espbridge.AppContainer ?: return@launch; container.xiaozhi.addPlaylistTrack(xiaozhiAccessToken.value ?: \\, youtubeUrl, title, artist).onSuccess { loadXiaozhiPlaylist() }.onFailure { _xiaozhiPlaylistLoading.value = false } }
-    fun deleteXiaozhiPlaylistTrack(trackId: Int) = viewModelScope.launch { _xiaozhiPlaylistLoading.value = true; val container = appContainer as? com.irsyadlabs.espbridge.AppContainer ?: return@launch; container.xiaozhi.deletePlaylistTrack(xiaozhiAccessToken.value ?: " \, trackId).onSuccess { loadXiaozhiPlaylist() }.onFailure { _xiaozhiPlaylistLoading.value = false } }
-    fun playXiaozhiPlaylistTrack(trackId: Int) = viewModelScope.launch { _xiaozhiPlaylistLoading.value = true; val container = appContainer as? com.irsyadlabs.espbridge.AppContainer ?: return@launch; container.xiaozhi.playPlaylistTrack(xiaozhiAccessToken.value ?: " \, trackId).onSuccess { loadXiaozhiPlaylist() }.onFailure { _xiaozhiPlaylistLoading.value = false } }

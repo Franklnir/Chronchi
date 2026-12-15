@@ -29,22 +29,13 @@ import com.irsyadlabs.espbridge.ui.theme.NeoTokens
 @Composable
 fun XiaozhiMaterialsScreen(
     dashboardData: XiaozhiDashboardData,
-    relays: List<SmartHomeRelay> = emptyList(),
-    smartHomeState: SmartHomeStateData = SmartHomeStateData(),
     isLoading: Boolean = false,
     onRefresh: () -> Unit,
-    onToggleRelay: (channel: Int, state: Boolean, roomId: Int?) -> Unit = { _, _, _ -> },
-    onSetAllRelays: (state: Boolean) -> Unit = {},
-    onSwitchMode: (mode: String) -> Unit = {},
     onCreateMaterial: (title: String, category: String, content: String, keywords: String, apiUrl: String) -> Unit,
     onUpdateMaterial: (id: Int, title: String, category: String, content: String, keywords: String, apiUrl: String) -> Unit,
     onDeleteMaterial: (id: Int) -> Unit,
     onCreateCategory: (name: String) -> Unit,
-    onDeleteCategory: (id: Int) -> Unit,
-    onSaveMcpToken: (token: String) -> Unit,
-    onReconnectMcp: () -> Unit,
-    onDeleteMcpToken: () -> Unit,
-    onNavigateToProfile: () -> Unit
+    onDeleteCategory: (id: Int) -> Unit
 ) {
     val scrollState = rememberScrollState()
 
@@ -721,115 +712,6 @@ private fun MaterialCard(
                 Spacer(Modifier.width(4.dp))
                 TextButton(onClick = onDelete) {
                     Text("Hapus", fontWeight = FontWeight.Bold, color = NeoTokens.Coral)
-                }
-            }
-        }
-    }
-}
-
-
-    relay: SmartHomeRelay,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isOn = relay.state
-    val bgColor = if (isOn) NeoTokens.MintLight else NeoTokens.White
-    val borderColor = NeoTokens.Black
-
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(NeoTokens.ButtonCorner))
-            .background(bgColor)
-            .border(NeoTokens.BorderWidth, borderColor, RoundedCornerShape(NeoTokens.ButtonCorner))
-            .clickable(onClick = onToggle)
-            .padding(12.dp)
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Channel Tag
-                Box(
-                    modifier = Modifier
-                        .background(if (isOn) NeoTokens.Mint else NeoTokens.Gray, RoundedCornerShape(NeoTokens.PillCorner))
-                        .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.PillCorner))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = "CH #${relay.channel}",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Black,
-                        color = NeoTokens.Black
-                    )
-                }
-
-                // Status Pill
-                Box(
-                    modifier = Modifier
-                        .background(if (isOn) NeoTokens.Emerald else NeoTokens.Dark, RoundedCornerShape(NeoTokens.PillCorner))
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = if (isOn) "ON" else "OFF",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Black,
-                        color = NeoTokens.White
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            // Relay Name
-            Text(
-                text = relay.name.ifBlank { "Relay ${relay.channel}" },
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Black,
-                color = NeoTokens.Black,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            // Room Name / Subtitle
-            Text(
-                text = if (relay.roomName.isNotBlank()) relay.roomName else if (isOn) "Perangkat aktif" else "Mati / Standby",
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (isOn) NeoTokens.Dark else NeoTokens.Muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(Modifier.height(10.dp))
-
-            // Neo Brutalism Action Button
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(34.dp)
-                    .background(if (isOn) NeoTokens.Coral else NeoTokens.Yellow, RoundedCornerShape(NeoTokens.ButtonCorner))
-                    .border(NeoTokens.BorderWidth, NeoTokens.Black, RoundedCornerShape(NeoTokens.ButtonCorner)),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = if (isOn) Icons.Rounded.PowerSettingsNew else Icons.Rounded.FlashOn,
-                        contentDescription = null,
-                        tint = if (isOn) NeoTokens.White else NeoTokens.Black,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = if (isOn) "MATIKAN" else "NYALAKAN",
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Black,
-                        color = if (isOn) NeoTokens.White else NeoTokens.Black
-                    )
                 }
             }
         }

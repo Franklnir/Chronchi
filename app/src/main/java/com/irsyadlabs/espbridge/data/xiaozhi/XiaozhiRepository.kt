@@ -234,6 +234,26 @@ class XiaozhiRepository(
         return apiClient.claimPresetCode(token, code)
     }
 
+    suspend fun getPlaylist(): Result<XiaozhiPlaylistData> {
+        val token = currentToken() ?: return Result.failure(Exception("Tidak terotentikasi."))
+        return apiClient.getPlaylist(token)
+    }
+
+    suspend fun addPlaylistTrack(youtubeUrl: String, title: String = "", artist: String = ""): Result<Boolean> {
+        val token = currentToken() ?: return Result.failure(Exception("Tidak terotentikasi."))
+        return apiClient.addPlaylistTrack(token, youtubeUrl, title, artist)
+    }
+
+    suspend fun deletePlaylistTrack(trackId: Int): Result<Boolean> {
+        val token = currentToken() ?: return Result.failure(Exception("Tidak terotentikasi."))
+        return apiClient.deletePlaylistTrack(token, trackId)
+    }
+
+    suspend fun playPlaylistTrack(trackId: Int): Result<Boolean> {
+        val token = currentToken() ?: return Result.failure(Exception("Tidak terotentikasi."))
+        return apiClient.playPlaylistTrack(token, trackId)
+    }
+
     suspend fun logout() {
         settingsRepository.clearXiaozhiSession()
     }

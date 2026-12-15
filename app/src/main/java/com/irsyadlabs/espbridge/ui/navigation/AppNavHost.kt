@@ -39,6 +39,7 @@ import com.irsyadlabs.espbridge.ui.screens.xiaozhi.XiaozhiChatHistoryScreen
 import com.irsyadlabs.espbridge.ui.screens.xiaozhi.XiaozhiDashboardScreen
 import com.irsyadlabs.espbridge.ui.screens.xiaozhi.XiaozhiProfileScreen
 import com.irsyadlabs.espbridge.ui.screens.xiaozhi.XiaozhiMaterialsScreen
+import com.irsyadlabs.espbridge.ui.screens.xiaozhi.XiaozhiPlaylistScreen
 import com.irsyadlabs.espbridge.ui.screens.xiaozhi.XiaozhiWebFlasherScreen
 import com.irsyadlabs.espbridge.ui.components.XiaozhiMcpBlockingOverlay
 import com.irsyadlabs.espbridge.ui.theme.NeoTokens
@@ -308,6 +309,7 @@ fun AppNavHost(viewModel: MainViewModel) {
 
                 val dashboardData by viewModel.xiaozhiDashboardData.collectAsState()
                 val smartHomeState by viewModel.xiaozhiSmartHomeState.collectAsState()
+                val isDashboardLoading by viewModel.xiaozhiDashboardLoading.collectAsState()
                 LaunchedEffect(Unit) {
                     viewModel.refreshXiaozhiDashboard()
                 }
@@ -315,7 +317,7 @@ fun AppNavHost(viewModel: MainViewModel) {
                     dashboardData = dashboardData,
                     relays = state.xiaozhiRelays,
                     smartHomeState = smartHomeState,
-                    isLoading = state.xiaozhiDashboardLoading,
+                    isLoading = isDashboardLoading,
                     onRefresh = viewModel::refreshXiaozhiDashboard,
                     onToggleRelay = { ch, st, rId -> viewModel.xiaozhiToggleRelay(ch, st, rId) },
                     onSetAllRelays = viewModel::xiaozhiSetAllRelays,
@@ -353,12 +355,13 @@ fun AppNavHost(viewModel: MainViewModel) {
                 }
 
                 val dashboardData by viewModel.xiaozhiDashboardData.collectAsState()
+                val isDashboardLoading by viewModel.xiaozhiDashboardLoading.collectAsState()
                 LaunchedEffect(Unit) {
                     viewModel.refreshXiaozhiDashboard()
                 }
                 XiaozhiMaterialsScreen(
                     dashboardData = dashboardData,
-                    isLoading = state.xiaozhiDashboardLoading,
+                    isLoading = isDashboardLoading,
                     onRefresh = { viewModel.refreshXiaozhiDashboard() },
                     onCreateMaterial = { t, cat, cont, kw, api ->
                         viewModel.xiaozhiCreateMaterial(t, cat, cont, kw, api)
@@ -443,12 +446,75 @@ fun AppNavHost(viewModel: MainViewModel) {
                 )
             }
 
+            // Playlist YouTube Xiaozhi
+            composable(XiaozhiDestination.Playlist.route) {
+                val hasXiaozhiToken = !state.settings.xiaozhiAccessToken.isNullOrBlank()
+                val isMcpConnected = state.settings.xiaozhiMcpConnected
+
+                LaunchedEffect(hasXiaozhiToken) {
+                    if (!hasXiaozhiToken) {
+                        navController.navigate(ROUTE_XIAOZHI_AUTH) {
+                            popUpTo(XiaozhiDestination.Playlist.route) { inclusive = true }
+                        }
+                    }
+                }
+
+                if (!hasXiaozhiToken) {
+                    Box(Modifier.fillMaxSize().background(NeoTokens.Cream), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = NeoTokens.Emerald)
+                    }
+                    return@composable
+                }
+
+                if (!isMcpConnected) {
+                    XiaozhiMcpBlockingOverlay(
+                        onSaveAndConnectMcp = { token ->
+                            viewModel.xiaozhiSaveAndConnectMcp(token, {}, {})
+                        },
+                        onNavigateToFlasher = {
+                            navController.navigate(XiaozhiDestination.Flasher.route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        onSwitchToChronchi = {
+                            viewModel.setOperatingMode("CHRONCHI_BLE")
+                            val target = if (state.settings.onboardingComplete) MainDestination.Home.route else ROUTE_PERMISSIONS
+                            navController.navigate(target) {
+                                popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                            }
+                        },
+                        onLogout = {
+                            if (activity != null) {
+                                val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN).build()
+                                GoogleSignIn.getClient(activity, options).signOut()
+                            }
+                            viewModel.performCompleteLogout()
+                            navController.navigate(ROUTE_XIAOZHI_AUTH) {
+                                popUpTo(0) { inclusive = true }
+                            }
+                        }
+                    )
+                    return@composable
+                }
+
+                val playlistData by viewModel.xiaozhiPlaylist.collectAsState()
+                val isPlaylistLoading by viewModel.xiaozhiPlaylistLoading.collectAsState()
+                LaunchedEffect(Unit) {
+                    viewModel.loadXiaozhiPlaylist()
+                }
+                XiaozhiPlaylistScreen(
+                    playlistData = playlistData,
+                    isLoading = isPlaylistLoading,
+                    onRefresh = { viewModel.loadXiaozhiPlaylist() },
+                    onPlayTrack = { id -> viewModel.playXiaozhiPlaylistTrack(id) },
+                    onDeleteTrack = { id -> viewModel.deleteXiaozhiPlaylistTrack(id) },
+                    onAddTrack = { url, t, a -> viewModel.addXiaozhiPlaylistTrack(url, t, a) }
+                )
+            }
+
             // Web Flasher ESP32
-                    composable(XiaozhiDestination.Playlist.route) { if (isXiaozhiMode && isLoggedIn) { val playlistData by viewModel.xiaozhiPlaylist.collectAsState(); val isLoading by viewModel.xiaozhiPlaylistLoading.collectAsState(); LaunchedEffect(Unit) { viewModel.loadXiaozhiPlaylist() }; if (!mcpConnected && !isSuperAdmin) { Box(modifier = Modifier.fillMaxSize()) { com.irsyadlabs.espbridge.ui.screens.xiaozhi.XiaozhiPlaylistScreen(playlistData = playlistData, isLoading = isLoading, onRefresh = { viewModel.loadXiaozhiPlaylist() }, onPlayTrack = { id -> viewModel.playXiaozhiPlaylistTrack(id) }, onDeleteTrack = { id -> viewModel.deleteXiaozhiPlaylistTrack(id) }, onAddTrack = { url, t, a -> viewModel.addXiaozhiPlaylistTrack(url, t, a) }); XiaozhiMcpBlockingOverlay(onSaveAndConnectMcp = { token -> viewModel.xiaozhiSaveAndConnectMcp(token, {}, {}) }, onNavigateToFlasher = { navController.navigate(XiaozhiDestination.Flasher.route) { popUpTo(XiaozhiDestination.Playlist.route) { inclusive = false } } }, onSwitchToChronchi = { viewModel.setOperatingMode(" CHRONCHI_BLE\); navController.navigate(ROUTE_MODE_SELECT) { popUpTo(0) { inclusive = true } } }, onLogout = { viewModel.performCompleteLogout(); navController.navigate(ROUTE_XIAOZHI_AUTH) { popUpTo(0) { inclusive = true } } }) } } else { com.irsyadlabs.espbridge.ui.screens.xiaozhi.XiaozhiPlaylistScreen(playlistData = playlistData, isLoading = isLoading, onRefresh = { viewModel.loadXiaozhiPlaylist() }, onPlayTrack = { id -> viewModel.playXiaozhiPlaylistTrack(id) }, onDeleteTrack = { id -> viewModel.deleteXiaozhiPlaylistTrack(id) }, onAddTrack = { url, t, a -> viewModel.addXiaozhiPlaylistTrack(url, t, a) }) } } else { navController.navigate(ROUTE_XIAOZHI_AUTH) { popUpTo(0) { inclusive = true } } } }
-        composable(XiaozhiDestination.Playlist.route) { if (isXiaozhiMode && isLoggedIn) { val playlistData by viewModel.xiaozhiPlaylist.collectAsState(); val isLoading by viewModel.xiaozhiPlaylistLoading.collectAsState(); LaunchedEffect(Unit) { viewModel.loadXiaozhiPlaylist() }; if (! mcpConnected && ! isSuperAdmin) { Box(modifier = Modifier.fillMaxSize()) { com.irsyadlabs.espbridge.ui.screens.xiaozhi.XiaozhiPlaylistScreen(playlistData = playlistData, isLoading = isLoading, onRefresh = { viewModel.loadXiaozhiPlaylist() }, onPlayTrack = { id -> viewModel.playXiaozhiPlaylistTrack(id) }, onDeleteTrack = { id -> viewModel.deleteXiaozhiPlaylistTrack(id) }, onAddTrack = { url, t, a -> viewModel.addXiaozhiPlaylistTrack(url, t, a) }); XiaozhiMcpBlockingOverlay(onSaveAndConnectMcp = { token -> viewModel.xiaozhiSaveAndConnectMcp(token, {}, {}) }, onNavigateToFlasher = { navController.navigate(XiaozhiDestination.Flasher.route) { popUpTo(XiaozhiDestination.Playlist.route) { inclusive = false } } }, onSwitchToChronchi = { viewModel.setOperatingMode(" CHRONCHI_BLE\); navController.navigate(ROUTE_MODE_SELECT) { popUpTo(0) { inclusive = true } } }, onLogout = { viewModel.performCompleteLogout(); navController.navigate(ROUTE_XIAOZHI_AUTH) { popUpTo(0) { inclusive = true } } }) } } else { com.irsyadlabs.espbridge.ui.screens.xiaozhi.XiaozhiPlaylistScreen(playlistData = playlistData, isLoading = isLoading, onRefresh = { viewModel.loadXiaozhiPlaylist() }, onPlayTrack = { id -> viewModel.playXiaozhiPlaylistTrack(id) }, onDeleteTrack = { id -> viewModel.deleteXiaozhiPlaylistTrack(id) }, onAddTrack = { url, t, a -> viewModel.addXiaozhiPlaylistTrack(url, t, a) }) } } else { navController.navigate(ROUTE_XIAOZHI_AUTH) { popUpTo(0) { inclusive = true } } } }
-
-
-            composable(XiaozhiDestination.Flasher.route) {
                 val hasXiaozhiToken = !state.settings.xiaozhiAccessToken.isNullOrBlank()
                 
                 LaunchedEffect(hasXiaozhiToken) {

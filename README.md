@@ -11,14 +11,14 @@
 
 ## 📱 Download Aplikasi Android (Xichi Companion App)
 
-Scan QR Code Barcode di bawah ini menggunakan kamera ponsel atau aplikasi pemindai QR untuk langsung mengunduh file APK versi terbaru (`Xichi-v1.4.9-debug.apk`):
+Scan QR Code Barcode di bawah ini menggunakan kamera ponsel atau aplikasi pemindai QR untuk langsung mengunduh file APK versi terbaru (`Xichi-v1.5.0-debug.apk`):
 
 <p align="center">
-  <img src="docs/qr-download.png?raw=true" alt="QR Code Barcode Download Xichi APK v1.4.9" width="260" height="260" />
+  <img src="docs/qr-download.png?raw=true" alt="QR Code Barcode Download Xichi APK v1.5.0" width="260" height="260" />
 </p>
 
 ### 🔗 Link Unduhan APK:
-- 🚀 **[Klik di Sini untuk Mengunduh Langsung APK v1.4.9](https://github.com/Franklnir/Chronchi/releases/download/v1.4.9/Xichi-v1.4.9-debug.apk)**
+- 🚀 **[Klik di Sini untuk Mengunduh Langsung APK v1.5.0](https://github.com/Franklnir/Chronchi/releases/download/v1.5.0/Xichi-v1.5.0-debug.apk)**
 - 🌐 **[Mirror Unduh Versi Rilis Terbaru (GitHub Latest)](https://github.com/Franklnir/Chronchi/releases/latest/download/espbridge-xiaozhi-latest.apk)**
 - 📦 **[Daftar Semua Rilis & Catatan Pembaruan](https://github.com/Franklnir/Chronchi/releases)**
 
@@ -32,11 +32,16 @@ Scan QR Code Barcode di bawah ini menggunakan kamera ponsel atau aplikasi pemind
 
 ## 🚀 Persiapan Hardware
 
-Aplikasi ini mengharapkan ESP32 Anda mengiklankan layanan Bluetooth berikut:
+Aplikasi ini mendukung dua protokol Bluetooth LE ESP32 secara otomatis:
 
-- **Service UUID**: `7c9e0001-6f2f-4d4d-9f25-0d7fd4f0a001`
-- **Phone → ESP32 Write**: `7c9e0002-6f2f-4d4d-9f25-0d7fd4f0a001`
-- **ESP32 → Phone Notify**: `7c9e0003-6f2f-4d4d-9f25-0d7fd4f0a001`
+- **ESPBridge Protocol:**
+  - **Service UUID**: `7c9e0001-6f2f-4d4d-9f25-0d7fd4f0a001`
+  - **Phone → ESP32 Write**: `7c9e0002-6f2f-4d4d-9f25-0d7fd4f0a001`
+  - **ESP32 → Phone Notify**: `7c9e0003-6f2f-4d4d-9f25-0d7fd4f0a001`
+- **ChronosESP32 Native Protocol:**
+  - **Service UUID**: `6e400001-b5a3-f393-e0a9-e50e24dcca9e`
+  - **Phone → ESP32 Write**: `6e400002-b5a3-f393-e0a9-e50e24dcca9e`
+  - **ESP32 → Phone Notify**: `6e400003-b5a3-f393-e0a9-e50e24dcca9e`
 
 Lihat [BLE_PROTOCOL.md](docs/BLE_PROTOCOL.md) untuk detail paket data.
 

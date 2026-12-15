@@ -17,9 +17,14 @@ import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.media.Ringtone
+import android.media.RingtoneManager
 import android.os.Build
 import android.os.ParcelUuid
+import android.view.KeyEvent
 import androidx.core.app.ActivityCompat
+import com.irsyadlabs.espbridge.BuildConfig
 import com.irsyadlabs.espbridge.core.model.AndroidFirmwareUpdatePolicy
 import com.irsyadlabs.espbridge.core.model.ConnectionState
 import kotlinx.coroutines.CompletableDeferred
@@ -127,11 +132,15 @@ class BleConnectionManager(private val context: Context) {
     private val discovered = ConcurrentHashMap<String, DiscoveredBleDevice>()
     private val awaitingAcks = ConcurrentHashMap<Int, WriteBatch>()
     private val incomingDecoder = BlePacketCodec.Decoder()
+    private val chronosDecoder = ChronosBleCodec.Decoder()
+    private val chronosSequence = java.util.concurrent.atomic.AtomicInteger(0)
     private val queueLock = Any()
     private val handshakeLock = Any()
 
     @Volatile private var gatt: BluetoothGatt? = null
     @Volatile private var writeCharacteristic: BluetoothGattCharacteristic? = null
+    @Volatile private var activeProtocol: BleProtocol = BleProtocol.ESP_BRIDGE
+    @Volatile private var findPhoneRingtone: Ringtone? = null
     @Volatile private var negotiatedMtu = MINIMUM_ATT_MTU
     @Volatile private var descriptorReady = false
     @Volatile private var readyReceived = false
@@ -184,9 +193,10 @@ class BleConnectionManager(private val context: Context) {
         _devices.value = emptyList()
         _connectionState.value = ConnectionState.SCANNING
 
-        // Reverting to single specific filter to avoid duplicates
+        // Scan both ESPBridge and ChronosESP32 devices
         val filters = listOf(
-            ScanFilter.Builder().setServiceUuid(ParcelUuid(BleConstants.SERVICE_UUID)).build()
+            ScanFilter.Builder().setServiceUuid(ParcelUuid(BleConstants.SERVICE_UUID)).build(),
+            ScanFilter.Builder().setServiceUuid(ParcelUuid(BleConstants.CHRONOS_SERVICE_UUID)).build()
         )
         val settings = ScanSettings.Builder()
             .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
@@ -337,6 +347,9 @@ class BleConnectionManager(private val context: Context) {
     fun sendBatch(messages: List<OutboundBleMessage>): Boolean {
         if (messages.isEmpty() || !hasConnectPermission() || !isConnected()) return false
         val characteristic = writeCharacteristic ?: return false
+        if (activeProtocol == BleProtocol.CHRONOS) {
+            return sendChronosBatch(characteristic, messages)
+        }
         val prepared = runCatching {
             messages.map { message ->
                 val encoded = BlePacketCodec.encodePacket(message.type, message.json, negotiatedMtu)
@@ -374,6 +387,68 @@ class BleConnectionManager(private val context: Context) {
         val started = writeNext(characteristic)
         if (!started) prepared.forEach { (batch, _) -> failBatch(batch) }
         return started
+    }
+
+    private fun sendChronosBatch(
+        characteristic: BluetoothGattCharacteristic,
+        messages: List<OutboundBleMessage>
+    ): Boolean {
+        val prepared = mutableListOf<Pair<WriteBatch, List<ByteArray>>>()
+        val immediateCompletions = mutableListOf<(() -> Unit)>()
+
+        messages.forEach { message ->
+            val packets = ChronosBleCodec.encodeFromBridge(message.type, message.json)
+            val frames = packets.flatMap { ChronosBleCodec.chunkPacket(it) }
+            if (frames.isEmpty()) {
+                message.onComplete?.let { cb -> immediateCompletions += { cb(true) } }
+            } else {
+                val seq = chronosSequence.updateAndGet { (it + 1) and 0xFF }
+                val batch = WriteBatch(
+                    sequence = seq,
+                    type = message.type,
+                    waitsForFirmwareAck = false,
+                    completion = message.onComplete
+                )
+                prepared += batch to frames
+            }
+        }
+
+        immediateCompletions.forEach { it() }
+        if (prepared.isEmpty()) return true
+
+        synchronized(queueLock) {
+            prepared.forEach { (batch, frames) ->
+                frames.forEachIndexed { index, frame ->
+                    pendingFrames.addLast(PendingFrame(frame, batch, index == frames.lastIndex))
+                }
+            }
+        }
+        val started = writeNext(characteristic)
+        if (!started) prepared.forEach { (batch, _) -> failBatch(batch) }
+        return started
+    }
+
+    private fun sendChronosHandshake() {
+        val characteristic = writeCharacteristic ?: return
+        val packets = ChronosBleCodec.buildHandshakePackets(
+            appVersionName = BuildConfig.VERSION_NAME,
+            appVersionCode = BuildConfig.VERSION_CODE
+        )
+        val frames = packets.flatMap { ChronosBleCodec.chunkPacket(it) }
+        if (frames.isEmpty()) return
+        val seq = chronosSequence.updateAndGet { (it + 1) and 0xFF }
+        val batch = WriteBatch(
+            sequence = seq,
+            type = PacketType.DEVICE_STATUS,
+            waitsForFirmwareAck = false,
+            completion = null
+        )
+        synchronized(queueLock) {
+            frames.forEachIndexed { index, frame ->
+                pendingFrames.addLast(PendingFrame(frame, batch, index == frames.lastIndex))
+            }
+        }
+        writeNext(characteristic)
     }
 
     /** Sends one binary frame and completes on the GATT write response, not a firmware ACK. */
@@ -669,6 +744,10 @@ class BleConnectionManager(private val context: Context) {
 
     private fun resetProtocolState() {
         incomingDecoder.reset()
+        chronosDecoder.reset()
+        activeProtocol = BleProtocol.ESP_BRIDGE
+        runCatching { findPhoneRingtone?.stop() }
+        findPhoneRingtone = null
         negotiatedMtu = MINIMUM_ATT_MTU
         descriptorReady = false
         readyReceived = false
@@ -710,6 +789,10 @@ class BleConnectionManager(private val context: Context) {
     }
 
     private fun handleIncoming(value: ByteArray) {
+        if (activeProtocol == BleProtocol.CHRONOS) {
+            handleChronosIncoming(value)
+            return
+        }
         when (val decoded = incomingDecoder.feed(value)) {
             BleDecodeResult.Incomplete -> Unit
             is BleDecodeResult.Error -> {
@@ -811,6 +894,78 @@ class BleConnectionManager(private val context: Context) {
         }
     }
 
+    private fun handleChronosIncoming(value: ByteArray) {
+        val packet = chronosDecoder.feed(value) ?: return
+        when (packet) {
+            is ChronosIncomingPacket.WatchInfo -> {
+                val current = _deviceInfo.value
+                if (current != null) {
+                    _deviceInfo.value = current.copy(firmwareVersion = packet.version)
+                }
+            }
+            is ChronosIncomingPacket.EspProperties -> {
+                val firstLine = packet.summary.lineSequence().firstOrNull()?.trim().orEmpty()
+                if (firstLine.isNotEmpty()) {
+                    _deviceInfo.value = _deviceInfo.value?.copy(firmwareVersion = firstLine)
+                }
+            }
+            is ChronosIncomingPacket.WatchBattery -> Unit
+            is ChronosIncomingPacket.MusicControl -> handleChronosMusicControl(packet.action)
+            is ChronosIncomingPacket.VolumeLevel -> {
+                val audio = context.getSystemService(AudioManager::class.java) ?: return
+                val maxVol = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                val target = ((packet.level.coerceIn(0, 100) / 100f) * maxVol).toInt()
+                runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0) }
+            }
+            is ChronosIncomingPacket.FindPhone -> handleFindPhone(packet.active)
+            ChronosIncomingPacket.CapturePhoto -> Unit
+            ChronosIncomingPacket.SyncRequested -> {
+                scope.launch {
+                    val container = com.irsyadlabs.espbridge.EspBridgeApp.instance.container
+                    container.systemCollector.refresh()
+                    container.router.fullSync(container.stateHub.state.value)
+                }
+            }
+        }
+    }
+
+    private fun handleChronosMusicControl(action: Int) {
+        val audio = context.getSystemService(AudioManager::class.java) ?: return
+        when (action) {
+            0x9D00 -> dispatchMediaKey(audio, KeyEvent.KEYCODE_MEDIA_PLAY)
+            0x9D01 -> dispatchMediaKey(audio, KeyEvent.KEYCODE_MEDIA_PAUSE)
+            0x9D02 -> dispatchMediaKey(audio, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            0x9D03 -> dispatchMediaKey(audio, KeyEvent.KEYCODE_MEDIA_NEXT)
+            0x9900 -> dispatchMediaKey(audio, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            0x99A1 -> runCatching { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0) }
+            0x99A2 -> runCatching { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0) }
+            0x99A3 -> runCatching { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, 0) }
+        }
+    }
+
+    private fun dispatchMediaKey(audio: AudioManager, keyCode: Int) {
+        runCatching {
+            audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+            audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        }
+    }
+
+    private fun handleFindPhone(active: Boolean) {
+        if (!active) {
+            runCatching { findPhoneRingtone?.stop() }
+            findPhoneRingtone = null
+            return
+        }
+        runCatching {
+            findPhoneRingtone?.stop()
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val ringtone = RingtoneManager.getRingtone(context, uri)
+            findPhoneRingtone = ringtone
+            ringtone?.play()
+        }
+    }
+
     private val gattCallback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
             if (status != BluetoothGatt.GATT_SUCCESS) {
@@ -865,20 +1020,46 @@ class BleConnectionManager(private val context: Context) {
                 _connectionState.value = ConnectionState.ERROR
                 return
             }
-            val service: BluetoothGattService? = gatt.getService(BleConstants.SERVICE_UUID)
-            val phoneToEsp = service?.getCharacteristic(BleConstants.PHONE_TO_ESP_UUID)
-            val espToPhone = service?.getCharacteristic(BleConstants.ESP_TO_PHONE_UUID)
-            val descriptor = espToPhone?.getDescriptor(BleConstants.CCC_UUID)
-            if (service == null || phoneToEsp == null || espToPhone == null || descriptor == null) {
-                _protocolStatus.value = BleProtocolStatus(lastError = "ESPBridge V1 GATT service is incomplete")
-                _connectionState.value = ConnectionState.ERROR
+            val bridgeService: BluetoothGattService? = gatt.getService(BleConstants.SERVICE_UUID)
+            if (bridgeService != null) {
+                val phoneToEsp = bridgeService.getCharacteristic(BleConstants.PHONE_TO_ESP_UUID)
+                val espToPhone = bridgeService.getCharacteristic(BleConstants.ESP_TO_PHONE_UUID)
+                val descriptor = espToPhone?.getDescriptor(BleConstants.CCC_UUID)
+                if (phoneToEsp == null || espToPhone == null || descriptor == null) {
+                    _protocolStatus.value = BleProtocolStatus(lastError = "ESPBridge V1 GATT service is incomplete")
+                    _connectionState.value = ConnectionState.ERROR
+                    return
+                }
+                activeProtocol = BleProtocol.ESP_BRIDGE
+                writeCharacteristic = phoneToEsp
+                if (!configureIncomingNotifications(gatt, espToPhone, descriptor)) {
+                    _protocolStatus.value = BleProtocolStatus(lastError = "Unable to enable ESP32 acknowledgements")
+                    _connectionState.value = ConnectionState.ERROR
+                }
                 return
             }
-            writeCharacteristic = phoneToEsp
-            if (!configureIncomingNotifications(gatt, espToPhone, descriptor)) {
-                _protocolStatus.value = BleProtocolStatus(lastError = "Unable to enable ESP32 acknowledgements")
-                _connectionState.value = ConnectionState.ERROR
+
+            val chronosService: BluetoothGattService? = gatt.getService(BleConstants.CHRONOS_SERVICE_UUID)
+            if (chronosService != null) {
+                val phoneToEsp = chronosService.getCharacteristic(BleConstants.CHRONOS_PHONE_TO_ESP_UUID)
+                val espToPhone = chronosService.getCharacteristic(BleConstants.CHRONOS_ESP_TO_PHONE_UUID)
+                val descriptor = espToPhone?.getDescriptor(BleConstants.CCC_UUID)
+                if (phoneToEsp == null || espToPhone == null || descriptor == null) {
+                    _protocolStatus.value = BleProtocolStatus(lastError = "Chronos GATT service is incomplete")
+                    _connectionState.value = ConnectionState.ERROR
+                    return
+                }
+                activeProtocol = BleProtocol.CHRONOS
+                writeCharacteristic = phoneToEsp
+                if (!configureIncomingNotifications(gatt, espToPhone, descriptor)) {
+                    _protocolStatus.value = BleProtocolStatus(lastError = "Unable to enable Chronos notifications")
+                    _connectionState.value = ConnectionState.ERROR
+                }
+                return
             }
+
+            _protocolStatus.value = BleProtocolStatus(lastError = "ESPBridge / Chronos GATT service tidak ditemukan")
+            _connectionState.value = ConnectionState.ERROR
         }
 
         @SuppressLint("MissingPermission")
@@ -909,7 +1090,28 @@ class BleConnectionManager(private val context: Context) {
                 return
             }
             descriptorReady = true
-            if (readyReceived) {
+            if (activeProtocol == BleProtocol.CHRONOS) {
+                readyReceived = true
+                _protocolStatus.value = BleProtocolStatus(ready = true)
+                val devName = runCatching {
+                    if (hasConnectPermission()) gatt.device.name else null
+                }.getOrNull()?.takeIf { it.isNotBlank() } ?: "Chronos Watch"
+                _deviceInfo.value = ConnectedDeviceInfo(
+                    id = gatt.device.address,
+                    name = devName,
+                    firmwareVersion = "ChronosESP32",
+                    board = "Chronos",
+                    otaAvailable = false,
+                    maximumImageSize = 0L,
+                    secureLinkRequired = false,
+                    runningSlot = "chronos",
+                    updateStrategy = "none",
+                    role = "main",
+                    mode = "chronchi"
+                )
+                _connectionState.value = ConnectionState.CONNECTED
+                sendChronosHandshake()
+            } else if (readyReceived) {
                 _connectionState.value = ConnectionState.CONNECTED
                 requestDeviceInfo()
             } else {

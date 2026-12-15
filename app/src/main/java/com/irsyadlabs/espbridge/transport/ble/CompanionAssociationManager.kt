@@ -21,14 +21,23 @@ class CompanionAssociationManager(private val context: Context) {
     @SuppressLint("MissingPermission")
     fun requestAssociation(onChooser: (IntentSender) -> Unit, onFailure: (String) -> Unit) {
         val cdm = manager ?: return onFailure("Companion Device Manager is not supported on this device.")
-        val scanFilter = ScanFilter.Builder()
-            .setServiceUuid(ParcelUuid(BleConstants.SERVICE_UUID))
+        val bridgeFilter = BluetoothLeDeviceFilter.Builder()
+            .setScanFilter(
+                ScanFilter.Builder()
+                    .setServiceUuid(ParcelUuid(BleConstants.SERVICE_UUID))
+                    .build()
+            )
             .build()
-        val deviceFilter = BluetoothLeDeviceFilter.Builder()
-            .setScanFilter(scanFilter)
+        val chronosFilter = BluetoothLeDeviceFilter.Builder()
+            .setScanFilter(
+                ScanFilter.Builder()
+                    .setServiceUuid(ParcelUuid(BleConstants.CHRONOS_SERVICE_UUID))
+                    .build()
+            )
             .build()
         val request = AssociationRequest.Builder()
-            .addDeviceFilter(deviceFilter)
+            .addDeviceFilter(bridgeFilter)
+            .addDeviceFilter(chronosFilter)
             .setSingleDevice(false)
             .build()
 

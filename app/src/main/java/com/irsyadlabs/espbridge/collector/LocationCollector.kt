@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.Geocoder
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -14,6 +15,7 @@ import com.irsyadlabs.espbridge.transport.TransportRouter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 class LocationCollector(
     private val context: Context,
@@ -48,13 +50,24 @@ class LocationCollector(
         router.sendLocation(state)
 
         if (includeWeather) {
+            val cityLabel = resolveCityLabel(location.latitude, location.longitude)
             val weather = runCatching {
-                weatherRepository.fetch(location.latitude, location.longitude)
+                weatherRepository.fetch(location.latitude, location.longitude, cityLabel)
             }.getOrNull()
             if (weather != null) {
                 hub.updateWeather(weather)
                 router.sendWeather(weather)
             }
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun resolveCityLabel(latitude: Double, longitude: Double): String {
+        return runCatching {
+            val geocoder = Geocoder(context, Locale.getDefault())
+            val addresses = geocoder.getFromLocation(latitude, longitude, 1)
+            val addr = addresses?.firstOrNull()
+            addr?.locality ?: addr?.subAdminArea ?: addr?.adminArea ?: "Current location"
+        }.getOrDefault("Current location")
     }
 }

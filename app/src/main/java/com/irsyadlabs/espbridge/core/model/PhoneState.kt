@@ -50,7 +50,11 @@ data class WeatherState(
     val humidity: Int? = null,
     val locationLabel: String = "",
     val updatedAt: Long = 0L,
-    val isCached: Boolean = false
+    val isCached: Boolean = false,
+    val uvIndex: Int = 0,
+    val pressureHpa: Int = 1013,
+    val dailyForecast: List<ChronosDailyWeather> = emptyList(),
+    val hourlyForecast: List<ChronosHourlyWeather> = emptyList()
 )
 
 data class PhoneStatusState(

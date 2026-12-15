@@ -1,6 +1,10 @@
 package com.irsyadlabs.espbridge.transport
 
 import com.irsyadlabs.espbridge.core.model.BleDeliveryState
+import com.irsyadlabs.espbridge.core.model.ChronosAlarm
+import com.irsyadlabs.espbridge.core.model.ChronosContact
+import com.irsyadlabs.espbridge.core.model.ChronosQrLink
+import com.irsyadlabs.espbridge.core.model.ChronosWatchSettings
 import com.irsyadlabs.espbridge.core.model.ConnectionMode
 import com.irsyadlabs.espbridge.core.model.DisplayEvent
 import com.irsyadlabs.espbridge.core.model.LocationState
@@ -13,6 +17,7 @@ import com.irsyadlabs.espbridge.data.local.SettingsRepository
 import com.irsyadlabs.espbridge.core.security.DeviceCredentialsManager
 import com.irsyadlabs.espbridge.state.PhoneStateHub
 import com.irsyadlabs.espbridge.transport.ble.BleConnectionManager
+import com.irsyadlabs.espbridge.transport.ble.ChronosBleCodec
 import com.irsyadlabs.espbridge.transport.ble.OutboundBleMessage
 import com.irsyadlabs.espbridge.transport.ble.PacketType
 import android.util.Log
@@ -138,6 +143,18 @@ class TransportRouter(
                     add(OutboundBleMessage(PacketType.SYNC_END, "{}"))
                 }
                 val queued = ble.sendBatch(messages)
+                if (ble.isChronosConnected()) {
+                    val chronosPackets = buildList {
+                        addAll(ChronosBleCodec.encodeWatchSettings(settings.chronosWatchSettings))
+                        addAll(ChronosBleCodec.encodeAlarms(settings.chronosAlarms))
+                        addAll(ChronosBleCodec.encodeQrLinks(settings.chronosQrLinks))
+                        if (settings.chronosContacts.isNotEmpty()) {
+                            addAll(ChronosBleCodec.encodeContacts(settings.chronosContacts))
+                        }
+                        add(ChronosBleCodec.encodeSyncComplete())
+                    }
+                    ble.sendChronosPackets(chronosPackets)
+                }
                 stateHub.updateNavigationBleDelivery(
                     state.navigation.updatedAt,
                     if (queued) BleDeliveryState.SENDING else BleDeliveryState.PREVIEW_ONLY
@@ -227,14 +244,52 @@ class TransportRouter(
         "updatedAt" to v.updatedAt
     )
 
-    private fun weatherMap(v: WeatherState) = mapOf(
-        "temperatureC" to v.temperatureC,
-        "condition" to v.condition,
-        "humidity" to v.humidity,
-        "location" to v.locationLabel,
-        "updatedAt" to v.updatedAt,
-        "cached" to v.isCached
-    )
+    private fun weatherMap(v: WeatherState): Map<String, Any?> {
+        val dailyJson = if (v.dailyForecast.isNotEmpty()) {
+            org.json.JSONArray().apply {
+                v.dailyForecast.forEach { d ->
+                    put(
+                        JSONObject().apply {
+                            put("temp", d.temp)
+                            put("high", d.high)
+                            put("low", d.low)
+                            put("condition", d.condition)
+                        }
+                    )
+                }
+            }
+        } else null
+
+        val hourlyJson = if (v.hourlyForecast.isNotEmpty()) {
+            org.json.JSONArray().apply {
+                v.hourlyForecast.forEach { h ->
+                    put(
+                        JSONObject().apply {
+                            put("hour", h.hour)
+                            put("temp", h.temp)
+                            put("windKmh", h.windKmh)
+                            put("humidity", h.humidity)
+                            put("uv", h.uv)
+                            put("condition", h.condition)
+                        }
+                    )
+                }
+            }
+        } else null
+
+        return mapOf(
+            "temperatureC" to v.temperatureC,
+            "condition" to v.condition,
+            "humidity" to v.humidity,
+            "location" to v.locationLabel,
+            "updatedAt" to v.updatedAt,
+            "cached" to v.isCached,
+            "uvIndex" to v.uvIndex,
+            "pressureHpa" to v.pressureHpa,
+            "dailyForecast" to dailyJson,
+            "hourlyForecast" to hourlyJson
+        )
+    }
 
     private fun phoneMap(v: PhoneStatusState) = mapOf(
         "batteryLevel" to v.batteryLevel,
@@ -349,6 +404,66 @@ class TransportRouter(
     fun sendWifiScan() {
         scope.launch {
             ble.send(PacketType.WIFI_SCAN, "{}")
+        }
+    }
+
+    fun sendChronosFindWatch() {
+        scope.launch {
+            ble.sendChronosPackets(listOf(ChronosBleCodec.encodeFindWatch()))
+        }
+    }
+
+    fun sendChronosCameraReady(ready: Boolean) {
+        scope.launch {
+            ble.sendChronosPackets(listOf(ChronosBleCodec.encodeCameraReady(ready)))
+        }
+    }
+
+    fun sendChronosAlarms(alarms: List<ChronosAlarm>) {
+        scope.launch {
+            ble.sendChronosPackets(ChronosBleCodec.encodeAlarms(alarms) + ChronosBleCodec.encodeSyncComplete())
+        }
+    }
+
+    fun sendChronosQrLinks(links: List<ChronosQrLink>) {
+        scope.launch {
+            ble.sendChronosPackets(ChronosBleCodec.encodeQrLinks(links) + ChronosBleCodec.encodeSyncComplete())
+        }
+    }
+
+    fun sendChronosContacts(contacts: List<ChronosContact>) {
+        scope.launch {
+            ble.sendChronosPackets(ChronosBleCodec.encodeContacts(contacts) + ChronosBleCodec.encodeSyncComplete())
+        }
+    }
+
+    fun sendChronosWatchSettings(watchSettings: ChronosWatchSettings) {
+        scope.launch {
+            ble.sendChronosPackets(ChronosBleCodec.encodeWatchSettings(watchSettings) + ChronosBleCodec.encodeSyncComplete())
+        }
+    }
+
+    fun sendChronosMusicMetadata(
+        playing: Boolean,
+        appName: String,
+        packageName: String,
+        title: String,
+        artist: String
+    ) {
+        scope.launch {
+            if (ble.isChronosConnected()) {
+                ble.sendChronosPackets(
+                    ChronosBleCodec.encodeMusicMetadata(playing, appName, packageName, title, artist)
+                )
+            }
+        }
+    }
+
+    fun sendChronosRinger(caller: String, ringing: Boolean) {
+        scope.launch {
+            if (ble.isChronosConnected()) {
+                ble.sendChronosPackets(listOf(ChronosBleCodec.encodeRingerAlert(caller, ringing)))
+            }
         }
     }
 }

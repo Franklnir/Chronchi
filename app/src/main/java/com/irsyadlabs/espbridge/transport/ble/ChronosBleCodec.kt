@@ -1,6 +1,11 @@
 package com.irsyadlabs.espbridge.transport.ble
 
 import android.os.Build
+import com.irsyadlabs.espbridge.core.model.ChronosAlarm
+import com.irsyadlabs.espbridge.core.model.ChronosContact
+import com.irsyadlabs.espbridge.core.model.ChronosQrLink
+import com.irsyadlabs.espbridge.core.model.ChronosWatchSettings
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -8,6 +13,7 @@ import java.nio.ByteOrder
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.zip.CRC32
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -59,11 +65,6 @@ object ChronosBleCodec {
         }.toByteArray()
         packets += buildAbPacket(0xFE.toByte(), 0xCB.toByte(), phonePayload)
 
-        // 0x7C: 24-hour clock format (0x00 = 24h)
-        packets += byteArrayOf(
-            0xAB.toByte(), 0x00, 0x04, 0xFF.toByte(), 0x7C, 0x80.toByte(), 0x00
-        )
-
         return packets
     }
 
@@ -74,13 +75,262 @@ object ChronosBleCodec {
             PacketType.PHONE_STATUS -> listOf(encodePhoneBattery(json))
             PacketType.WEATHER -> encodeWeather(json)
             PacketType.NOTIFICATION -> encodeNotification(json)?.let(::listOf) ?: emptyList()
-            PacketType.NAVIGATION -> listOf(encodeNavigation(json))
+            PacketType.NAVIGATION -> encodeNavigation(json)
             PacketType.LOCATION -> encodeLocation(json)?.let(::listOf) ?: emptyList()
+            PacketType.SYNC_END -> listOf(encodeSyncComplete())
             PacketType.SYNC_BEGIN,
-            PacketType.SYNC_END,
             PacketType.NETWORK_STATUS -> emptyList()
             else -> emptyList()
         }
+    }
+
+    fun encodeFindWatch(): ByteArray =
+        byteArrayOf(0xAB.toByte(), 0x00, 0x04, 0xFF.toByte(), 0x71, 0x80.toByte(), 0x01)
+
+    fun encodeSyncComplete(): ByteArray =
+        byteArrayOf(0xAB.toByte(), 0x00, 0x03, 0xFE.toByte(), 0x20, 0x80.toByte())
+
+    fun encodeCameraReady(ready: Boolean): ByteArray =
+        byteArrayOf(
+            0xAB.toByte(),
+            0x00,
+            0x04,
+            0xFF.toByte(),
+            0x79,
+            0x80.toByte(),
+            if (ready) 0x01 else 0x00
+        )
+
+    fun encodeRingerAlert(caller: String, ringing: Boolean): ByteArray {
+        val text = caller.ifBlank { "Incoming Call" }.toByteArray(Charsets.UTF_8).takeBytes(120)
+        val payload = ByteArrayOutputStream().apply {
+            write(0x80)
+            write(if (ringing) 0x01 else 0x02)
+            write(0x02)
+            write(text)
+        }.toByteArray()
+        return buildAbPacket(0xFF.toByte(), 0x72, payload)
+    }
+
+    fun encodeAlarm(alarm: ChronosAlarm): ByteArray = byteArrayOf(
+        0xAB.toByte(),
+        0x00,
+        0x08,
+        0xFF.toByte(),
+        0x73,
+        0x80.toByte(),
+        (alarm.index and 0x07).toByte(),
+        if (alarm.enabled) 0x01 else 0x00,
+        alarm.hour.coerceIn(0, 23).toByte(),
+        alarm.minute.coerceIn(0, 59).toByte(),
+        (alarm.repeatMask and 0x7F).toByte()
+    )
+
+    fun encodeAlarms(alarms: List<ChronosAlarm>): List<ByteArray> =
+        alarms.take(8).map(::encodeAlarm)
+
+    fun encodeQrLinks(links: List<ChronosQrLink>): List<ByteArray> {
+        val trimmed = links.take(9)
+        val packets = mutableListOf<ByteArray>()
+        trimmed.forEachIndexed { i, item ->
+            val urlBytes = item.url.trim().toByteArray(Charsets.UTF_8).takeBytes(240)
+            val payload = ByteArrayOutputStream().apply {
+                write(i and 0xFF)
+                write(urlBytes)
+            }.toByteArray()
+            packets += buildAbPacket(0xFF.toByte(), 0xA8.toByte(), payload)
+        }
+        packets += byteArrayOf(
+            0xAB.toByte(),
+            0x00,
+            0x03,
+            0xFE.toByte(),
+            0xA8.toByte(),
+            (trimmed.size and 0xFF).toByte()
+        )
+        return packets
+    }
+
+    fun encodeContacts(contacts: List<ChronosContact>): List<ByteArray> {
+        val trimmed = contacts.take(255)
+        if (trimmed.isEmpty()) {
+            return listOf(byteArrayOf(0xAB.toByte(), 0x00, 0x05, 0xFE.toByte(), 0xA5.toByte(), 0x80.toByte(), 0x00, 0x00))
+        }
+        val sosIdx = trimmed.indexOfFirst { it.isSos }.let { if (it >= 0) it else 0 }
+        val packets = mutableListOf<ByteArray>()
+        packets += byteArrayOf(
+            0xAB.toByte(),
+            0x00,
+            0x05,
+            0xFE.toByte(),
+            0xA5.toByte(),
+            0x80.toByte(),
+            (sosIdx and 0xFF).toByte(),
+            (trimmed.size and 0xFF).toByte()
+        )
+        trimmed.forEachIndexed { pos, contact ->
+            val nameBytes = contact.name.trim().ifBlank { "Contact ${pos + 1}" }
+                .toByteArray(Charsets.UTF_8)
+                .takeBytes(64)
+            val namePayload = ByteArrayOutputStream().apply {
+                write(pos and 0xFF)
+                write(nameBytes)
+            }.toByteArray()
+            packets += buildAbPacket(0xFE.toByte(), 0xA2.toByte(), namePayload)
+
+            val sanitized = sanitizePhoneDigits(contact.number)
+            val bcd = encodeBcdNibbleSwapped(sanitized)
+            val numPayload = ByteArrayOutputStream().apply {
+                write(pos and 0xFF)
+                write(sanitized.length and 0xFF)
+                write(bcd)
+            }.toByteArray()
+            packets += buildAbPacket(0xFE.toByte(), 0xA3.toByte(), numPayload)
+        }
+        return packets
+    }
+
+    fun encodeWatchSettings(s: ChronosWatchSettings): List<ByteArray> {
+        val packets = mutableListOf<ByteArray>()
+        // 0x7C: 24-hour mode (0 = 24h, 1 = 12h)
+        packets += byteArrayOf(0xAB.toByte(), 0x00, 0x04, 0xFF.toByte(), 0x7C, 0x80.toByte(), if (s.hour24) 0x00 else 0x01)
+        // 0x77: Raise to wake
+        packets += byteArrayOf(0xAB.toByte(), 0x00, 0x04, 0xFF.toByte(), 0x77, 0x80.toByte(), if (s.raiseToWake) 0x01 else 0x00)
+        // 0x78: Hourly measurement
+        packets += byteArrayOf(0xAB.toByte(), 0x00, 0x04, 0xFF.toByte(), 0x78, 0x80.toByte(), if (s.hourlyMeasurement) 0x01 else 0x00)
+        // 0x79: Camera ready state
+        packets += encodeCameraReady(s.cameraReady)
+        // 0x7B: Watch language
+        packets += byteArrayOf(0xAB.toByte(), 0x00, 0x04, 0xFF.toByte(), 0x7B, 0x80.toByte(), (s.languageId and 0xFF).toByte())
+        // 0x76: Quiet hours / DND
+        packets += byteArrayOf(
+            0xAB.toByte(), 0x00, 0x08, 0xFF.toByte(), 0x76, 0x80.toByte(),
+            if (s.quietHoursEnabled) 0x01 else 0x00,
+            s.quietStartHour.coerceIn(0, 23).toByte(),
+            s.quietStartMinute.coerceIn(0, 59).toByte(),
+            s.quietEndHour.coerceIn(0, 23).toByte(),
+            s.quietEndMinute.coerceIn(0, 59).toByte()
+        )
+        // 0x7F: Sleep schedule
+        packets += byteArrayOf(
+            0xAB.toByte(), 0x00, 0x08, 0xFF.toByte(), 0x7F, 0x80.toByte(),
+            if (s.sleepEnabled) 0x01 else 0x00,
+            s.sleepStartHour.coerceIn(0, 23).toByte(),
+            s.sleepStartMinute.coerceIn(0, 59).toByte(),
+            s.sleepEndHour.coerceIn(0, 23).toByte(),
+            s.sleepEndMinute.coerceIn(0, 59).toByte()
+        )
+        // 0x75: Sedentary reminder
+        packets += byteArrayOf(
+            0xAB.toByte(), 0x00, 0x09, 0xFF.toByte(), 0x75, 0x80.toByte(),
+            if (s.sedentaryEnabled) 0x01 else 0x00,
+            s.sedentaryStartHour.coerceIn(0, 23).toByte(),
+            s.sedentaryStartMinute.coerceIn(0, 59).toByte(),
+            s.sedentaryEndHour.coerceIn(0, 23).toByte(),
+            s.sedentaryEndMinute.coerceIn(0, 59).toByte(),
+            s.sedentaryIntervalMinutes.coerceIn(15, 240).toByte()
+        )
+        // 0x53: Water reminder
+        packets += byteArrayOf(
+            0xAB.toByte(), 0x00, 0x09, 0xFF.toByte(), 0x53, 0x80.toByte(),
+            if (s.waterEnabled) 0x01 else 0x00,
+            s.waterStartHour.coerceIn(0, 23).toByte(),
+            s.waterStartMinute.coerceIn(0, 59).toByte(),
+            s.waterEndHour.coerceIn(0, 23).toByte(),
+            s.waterEndMinute.coerceIn(0, 59).toByte(),
+            s.waterIntervalMinutes.coerceIn(15, 240).toByte()
+        )
+        // 0x74: User profile
+        packets += byteArrayOf(
+            0xAB.toByte(), 0x00, 0x0A, 0xFF.toByte(), 0x74, 0x80.toByte(),
+            s.userStepLengthCm.coerceIn(30, 150).toByte(),
+            s.userAge.coerceIn(5, 120).toByte(),
+            s.userHeightCm.coerceIn(80, 240).toByte(),
+            s.userWeightKg.coerceIn(20, 220).toByte(),
+            if (s.metricUnits) 0x00 else 0x01,
+            s.userStepTargetK.coerceIn(1, 50).toByte(),
+            if (s.fahrenheit) 0x01 else 0x00
+        )
+        return packets
+    }
+
+    fun encodeMusicMetadata(
+        playing: Boolean,
+        appName: String,
+        packageName: String,
+        title: String,
+        artist: String,
+        bgColor: Int = 0x1E293B,
+        textColor: Int = 0xFFFFFF
+    ): List<ByteArray> {
+        val packets = mutableListOf<ByteArray>()
+        val appBytes = appName.ifBlank { "Music" }.toByteArray(Charsets.UTF_8).takeBytes(48)
+        val pkgBytes = packageName.toByteArray(Charsets.UTF_8).takeBytes(64)
+        val statePayload = ByteArrayOutputStream().apply {
+            write(0x80)
+            write(if (playing) 0x01 else 0x00)
+            write((bgColor shr 16) and 0xFF)
+            write((bgColor shr 8) and 0xFF)
+            write(bgColor and 0xFF)
+            write((textColor shr 16) and 0xFF)
+            write((textColor shr 8) and 0xFF)
+            write(textColor and 0xFF)
+            write(appBytes); write(0x00)
+            write(pkgBytes); write(0x00)
+        }.toByteArray()
+        packets += buildAbPacket(0xFE.toByte(), 0x9D.toByte(), statePayload)
+
+        if (title.isNotBlank()) {
+            val titleBytes = title.toByteArray(Charsets.UTF_8).takeBytes(120)
+            val titlePayload = ByteArrayOutputStream().apply {
+                write(0x81)
+                write(0x00)
+                write(titleBytes); write(0x00)
+            }.toByteArray()
+            packets += buildAbPacket(0xFE.toByte(), 0x9D.toByte(), titlePayload)
+        }
+
+        if (artist.isNotBlank()) {
+            val artistBytes = artist.toByteArray(Charsets.UTF_8).takeBytes(120)
+            val artistPayload = ByteArrayOutputStream().apply {
+                write(0x82)
+                write(0x00)
+                write(artistBytes); write(0x00)
+            }.toByteArray()
+            packets += buildAbPacket(0xFE.toByte(), 0x9D.toByte(), artistPayload)
+        }
+        return packets
+    }
+
+    fun sanitizePhoneDigits(raw: String): String {
+        val sb = StringBuilder()
+        for (ch in raw.trim()) {
+            if (ch in '0'..'9' || (ch == '+' && sb.isEmpty())) {
+                sb.append(ch)
+            }
+        }
+        return sb.toString().take(32)
+    }
+
+    /**
+     * Encodes phone digits ('0'..'9', '+') into nibble-swapped BCD matching ChronosESP32.cpp:1908-1919.
+     */
+    fun encodeBcdNibbleSwapped(digits: String): ByteArray {
+        val out = ByteArrayOutputStream()
+        var i = 0
+        while (i < digits.length) {
+            val lowNibble = charToBcdNibble(digits[i])
+            val highNibble = if (i + 1 < digits.length) charToBcdNibble(digits[i + 1]) else 0x0F
+            out.write((highNibble shl 4) or lowNibble)
+            i += 2
+        }
+        return out.toByteArray()
+    }
+
+    private fun charToBcdNibble(ch: Char): Int = when (ch) {
+        in '0'..'9' -> ch - '0'
+        '+' -> 0x0A
+        else -> 0x0F
     }
 
     fun chunkPacket(packet: ByteArray): List<ByteArray> {
@@ -156,22 +406,92 @@ object ChronosBleCodec {
             packets += buildEaPacket(0xFE.toByte(), 0x7E, cityPayload)
         }
 
-        val temp = json.optDouble("temperatureC", 0.0).roundToInt()
-        val icon = mapWeatherIcon(json.optString("condition"))
-        val signBit = if (temp < 0) 1 else 0
-        val absTemp = abs(temp).coerceAtMost(127)
-        val byte6 = ((icon and 0x0F) shl 4) or signBit
+        val dailyArr = json.optJSONArray("dailyForecast")
+        if (dailyArr != null && dailyArr.length() > 0) {
+            val count = minOf(dailyArr.length(), 7)
+            val dailyPayload = ByteArrayOutputStream().apply { write(0x80) }
+            val highLowPayload = ByteArrayOutputStream().apply { write(0x80) }
+            for (k in 0 until count) {
+                val item = dailyArr.getJSONObject(k)
+                val temp = item.optInt("temp", 0)
+                val high = item.optInt("high", temp)
+                val low = item.optInt("low", temp)
+                val icon = mapWeatherIcon(item.optString("condition"))
+                val signBit = if (temp < 0) 1 else 0
+                dailyPayload.write(((icon and 0x0F) shl 4) or signBit)
+                dailyPayload.write(abs(temp).coerceAtMost(127))
 
+                val hByte = (if (high < 0) 0x80 else 0) or (abs(high) and 0x7F)
+                val lByte = (if (low < 0) 0x80 else 0) or (abs(low) and 0x7F)
+                highLowPayload.write(hByte)
+                highLowPayload.write(lByte)
+            }
+            packets += buildAbPacket(0xFF.toByte(), 0x7E, dailyPayload.toByteArray())
+            packets += buildAbPacket(0xFF.toByte(), 0x88.toByte(), highLowPayload.toByteArray())
+        } else {
+            val temp = json.optDouble("temperatureC", 0.0).roundToInt()
+            val icon = mapWeatherIcon(json.optString("condition"))
+            val signBit = if (temp < 0) 1 else 0
+            val absTemp = abs(temp).coerceAtMost(127)
+            val byte6 = ((icon and 0x0F) shl 4) or signBit
+            packets += byteArrayOf(
+                0xAB.toByte(), 0x00, 0x05, 0xFF.toByte(), 0x7E, 0x80.toByte(), byte6.toByte(), absTemp.toByte()
+            )
+        }
+
+        // 0x8A: UV and Pressure
+        val uv = json.optInt("uvIndex", 0).coerceIn(0, 255)
+        val pressure = json.optInt("pressureHpa", 1013).coerceIn(0, 65535)
         packets += byteArrayOf(
             0xAB.toByte(),
             0x00,
-            0x05,
-            0xFF.toByte(),
-            0x7E,
+            0x06,
+            0xFE.toByte(),
+            0x8A.toByte(),
             0x80.toByte(),
-            byte6.toByte(),
-            absTemp.toByte()
+            uv.toByte(),
+            ((pressure shr 8) and 0xFF).toByte(),
+            (pressure and 0xFF).toByte()
         )
+
+        // 0xEA 0x7E 0x02: Hourly Forecast (split into safe batches of 12 hours)
+        val hourlyArr = json.optJSONArray("hourlyForecast")
+        if (hourlyArr != null && hourlyArr.length() > 0) {
+            packets += encodeHourlyWeather(hourlyArr)
+        }
+
+        return packets
+    }
+
+    private fun encodeHourlyWeather(hourlyArr: JSONArray): List<ByteArray> {
+        val total = minOf(hourlyArr.length(), 24)
+        val packets = mutableListOf<ByteArray>()
+        var offset = 0
+        while (offset < total) {
+            val batchSize = minOf(12, total - offset)
+            val payload = ByteArrayOutputStream().apply {
+                write(0x02)
+                write(batchSize)
+                write(offset)
+                for (z in 0 until batchSize) {
+                    val item = hourlyArr.getJSONObject(offset + z)
+                    val temp = item.optInt("temp", 0)
+                    val wind = item.optInt("windKmh", 0).coerceIn(0, 65535)
+                    val humidity = item.optInt("humidity", 0).coerceIn(0, 100)
+                    val uv = item.optInt("uv", 0).coerceIn(0, 255)
+                    val icon = mapWeatherIcon(item.optString("condition"))
+                    val signBit = if (temp < 0) 1 else 0
+                    write(((icon and 0x0F) shl 4) or signBit)
+                    write(abs(temp).coerceAtMost(127))
+                    write((wind shr 8) and 0xFF)
+                    write(wind and 0xFF)
+                    write(humidity)
+                    write(uv)
+                }
+            }.toByteArray()
+            packets += buildEaPacket(0xFE.toByte(), 0x7E, payload)
+            offset += batchSize
+        }
         return packets
     }
 
@@ -191,23 +511,39 @@ object ChronosBleCodec {
         val payload = ByteArrayOutputStream().apply {
             write(0x80)
             write(icon)
-            write(0x02) // state == 0x02 stores and notifies on ChronosESP32
+            write(0x02)
             write(messageBytes)
         }.toByteArray()
         return buildAbPacket(0xFF.toByte(), 0x72, payload)
     }
 
-    private fun encodeNavigation(json: JSONObject): ByteArray {
+    private fun encodeNavigation(json: JSONObject): List<ByteArray> {
         val active = json.optBoolean("active", false)
         if (!active) {
-            return byteArrayOf(0xAB.toByte(), 0x00, 0x03, 0xFE.toByte(), 0xEF.toByte(), 0x00)
+            return listOf(byteArrayOf(0xAB.toByte(), 0x00, 0x03, 0xFE.toByte(), 0xEF.toByte(), 0x00))
         }
 
+        val packets = mutableListOf<ByteArray>()
         val distanceText = json.optString("distanceText").trim()
         val maneuver = json.optString("maneuver").trim()
         val roadName = json.optString("roadName").trim()
         val destDistance = json.optString("destinationDistanceText").trim()
         val time = json.optString("time").trim()
+
+        val bitmap = buildManeuverIcon48x48(maneuver)
+        val crc = CRC32().apply { update(bitmap) }.value
+        for (pos in 0 until 3) {
+            val chunkPayload = ByteArrayOutputStream().apply {
+                write(0x80)
+                write(pos)
+                write(((crc shr 24) and 0xFF).toInt())
+                write(((crc shr 16) and 0xFF).toInt())
+                write(((crc shr 8) and 0xFF).toInt())
+                write((crc and 0xFF).toInt())
+                write(bitmap, pos * 96, 96)
+            }.toByteArray()
+            packets += buildAbPacket(0xFE.toByte(), 0xEE.toByte(), chunkPayload)
+        }
 
         val title = distanceText.ifBlank { maneuver.ifBlank { "Navigating" } }.toByteArray(Charsets.UTF_8).takeBytes(48)
         val duration = time.ifBlank { "--" }.toByteArray(Charsets.UTF_8).takeBytes(32)
@@ -218,9 +554,12 @@ object ChronosBleCodec {
 
         val payload = ByteArrayOutputStream().apply {
             write(0x80)
-            write(0x00) // hasIcon = false
+            write(0x01) // hasIcon = true
             write(0x01) // isNavigation = true
-            repeat(4) { write(0x00) } // iconCRC
+            write(((crc shr 24) and 0xFF).toInt())
+            write(((crc shr 16) and 0xFF).toInt())
+            write(((crc shr 8) and 0xFF).toInt())
+            write((crc and 0xFF).toInt())
             write(title); write(0x00)
             write(duration); write(0x00)
             write(distance); write(0x00)
@@ -228,7 +567,78 @@ object ChronosBleCodec {
             write(directions); write(0x00)
             write(speed); write(0x00)
         }.toByteArray()
-        return buildAbPacket(0xFE.toByte(), 0xEF.toByte(), payload)
+        packets += buildAbPacket(0xFE.toByte(), 0xEF.toByte(), payload)
+        return packets
+    }
+
+    /**
+     * Generates a 48x48 1-bit monochrome navigation icon (288 bytes) for ChronosESP32.
+     */
+    fun buildManeuverIcon48x48(maneuver: String): ByteArray {
+        val buf = ByteArray(288)
+        fun setPixel(x: Int, y: Int) {
+            if (x !in 0..47 || y !in 0..47) return
+            val bitIndex = y * 48 + x
+            buf[bitIndex ushr 3] = (buf[bitIndex ushr 3].toInt() or (0x80 ushr (bitIndex and 7))).toByte()
+        }
+        fun drawLine(x0: Int, y0: Int, x1: Int, y1: Int, thickness: Int = 4) {
+            val steps = maxOf(abs(x1 - x0), abs(y1 - y0), 1)
+            val r = thickness / 2
+            for (s in 0..steps) {
+                val px = x0 + (x1 - x0) * s / steps
+                val py = y0 + (y1 - y0) * s / steps
+                for (dx in -r..r) for (dy in -r..r) setPixel(px + dx, py + dy)
+            }
+        }
+        when (maneuver.uppercase()) {
+            "LEFT" -> {
+                drawLine(28, 40, 28, 18, 5)
+                drawLine(28, 18, 10, 18, 5)
+                drawLine(10, 18, 18, 10, 4)
+                drawLine(10, 18, 18, 26, 4)
+            }
+            "RIGHT" -> {
+                drawLine(20, 40, 20, 18, 5)
+                drawLine(20, 18, 38, 18, 5)
+                drawLine(38, 18, 30, 10, 4)
+                drawLine(38, 18, 30, 26, 4)
+            }
+            "SLIGHT_LEFT" -> {
+                drawLine(28, 40, 28, 26, 5)
+                drawLine(28, 26, 14, 12, 5)
+                drawLine(14, 12, 24, 12, 4)
+                drawLine(14, 12, 14, 22, 4)
+            }
+            "SLIGHT_RIGHT" -> {
+                drawLine(20, 40, 20, 26, 5)
+                drawLine(20, 26, 34, 12, 5)
+                drawLine(34, 12, 24, 12, 4)
+                drawLine(34, 12, 34, 22, 4)
+            }
+            "ROUNDABOUT" -> {
+                for (y in 12..32) for (x in 14..34) {
+                    val distSq = (x - 24) * (x - 24) + (y - 22) * (y - 22)
+                    if (distSq in 49..100) setPixel(x, y)
+                }
+                drawLine(24, 42, 24, 31, 4)
+                drawLine(24, 12, 24, 6, 4)
+                drawLine(24, 6, 18, 11, 4)
+                drawLine(24, 6, 30, 11, 4)
+            }
+            "ARRIVE" -> {
+                for (y in 10..30) for (x in 14..34) {
+                    val distSq = (x - 24) * (x - 24) + (y - 20) * (y - 20)
+                    if (distSq in 36..100) setPixel(x, y)
+                }
+                drawLine(24, 30, 24, 42, 5)
+            }
+            else -> { // STRAIGHT / UNKNOWN
+                drawLine(24, 40, 24, 10, 5)
+                drawLine(24, 10, 14, 20, 4)
+                drawLine(24, 10, 34, 20, 4)
+            }
+        }
+        return buf
     }
 
     private fun encodeLocation(json: JSONObject): ByteArray? {
@@ -244,8 +654,8 @@ object ChronosBleCodec {
             .array()
         val body = ByteArrayOutputStream().apply {
             write(coords)
-            write(0x00) // city
-            write(0x00) // region
+            write(0x00)
+            write(0x00)
         }.toByteArray()
         val payload = ByteArrayOutputStream().apply {
             write(0x00)
@@ -256,7 +666,7 @@ object ChronosBleCodec {
     }
 
     private fun buildAbPacket(flag: Byte, cmd: Byte, dataFromIndex5: ByteArray): ByteArray {
-        val lenAfterHeader = 2 + dataFromIndex5.size // flag + cmd + dataFromIndex5
+        val lenAfterHeader = 2 + dataFromIndex5.size
         return ByteBuffer.allocate(3 + lenAfterHeader)
             .put(0xAB.toByte())
             .put(((lenAfterHeader shr 8) and 0xFF).toByte())

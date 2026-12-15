@@ -11,14 +11,14 @@
 
 ## 📱 Download Aplikasi Android (Xichi Companion App)
 
-Scan QR Code Barcode di bawah ini menggunakan kamera ponsel atau aplikasi pemindai QR untuk langsung mengunduh file APK versi terbaru (`Xichi-v1.5.0-debug.apk`):
+Scan QR Code Barcode di bawah ini menggunakan kamera ponsel atau aplikasi pemindai QR untuk langsung mengunduh file APK versi terbaru (`Xichi-v1.6.0-debug.apk`):
 
 <p align="center">
-  <img src="docs/qr-download.png?raw=true" alt="QR Code Barcode Download Xichi APK v1.5.0" width="260" height="260" />
+  <img src="docs/qr-download.png?raw=true" alt="QR Code Barcode Download Xichi APK v1.6.0" width="260" height="260" />
 </p>
 
 ### 🔗 Link Unduhan APK:
-- 🚀 **[Klik di Sini untuk Mengunduh Langsung APK v1.5.0](https://github.com/Franklnir/Chronchi/releases/download/v1.5.0/Xichi-v1.5.0-debug.apk)**
+- 🚀 **[Klik di Sini untuk Mengunduh Langsung APK v1.6.0](https://github.com/Franklnir/Chronchi/releases/download/v1.6.0/Xichi-v1.6.0-debug.apk)**
 - 🌐 **[Mirror Unduh Versi Rilis Terbaru (GitHub Latest)](https://github.com/Franklnir/Chronchi/releases/latest/download/espbridge-xiaozhi-latest.apk)**
 - 📦 **[Daftar Semua Rilis & Catatan Pembaruan](https://github.com/Franklnir/Chronchi/releases)**
 

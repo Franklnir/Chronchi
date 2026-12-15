@@ -26,14 +26,18 @@ import android.view.KeyEvent
 import androidx.core.app.ActivityCompat
 import com.irsyadlabs.espbridge.BuildConfig
 import com.irsyadlabs.espbridge.core.model.AndroidFirmwareUpdatePolicy
+import com.irsyadlabs.espbridge.core.model.ChronosWatchBattery
 import com.irsyadlabs.espbridge.core.model.ConnectionState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -128,6 +132,18 @@ class BleConnectionManager(private val context: Context) {
 
     private val _wifiNetworks = MutableStateFlow<List<DiscoveredWifiNetwork>>(emptyList())
     val wifiNetworks: StateFlow<List<DiscoveredWifiNetwork>> = _wifiNetworks.asStateFlow()
+
+    private val _watchBattery = MutableStateFlow<ChronosWatchBattery?>(null)
+    val watchBattery: StateFlow<ChronosWatchBattery?> = _watchBattery.asStateFlow()
+
+    private val _chronosEspInfo = MutableStateFlow<String?>(null)
+    val chronosEspInfo: StateFlow<String?> = _chronosEspInfo.asStateFlow()
+
+    private val _activeBleProtocol = MutableStateFlow(BleProtocol.ESP_BRIDGE)
+    val activeBleProtocol: StateFlow<BleProtocol> = _activeBleProtocol.asStateFlow()
+
+    private val _cameraCaptureEvents = MutableSharedFlow<Long>(extraBufferCapacity = 8)
+    val cameraCaptureEvents: SharedFlow<Long> = _cameraCaptureEvents.asSharedFlow()
 
     private val discovered = ConcurrentHashMap<String, DiscoveredBleDevice>()
     private val awaitingAcks = ConcurrentHashMap<Int, WriteBatch>()
@@ -337,7 +353,40 @@ class BleConnectionManager(private val context: Context) {
     }
 
     fun isConnected(): Boolean = _connectionState.value == ConnectionState.CONNECTED
+    fun isChronosConnected(): Boolean = isConnected() && activeProtocol == BleProtocol.CHRONOS
     fun isFirmwareUpdateInProgress(): Boolean = firmwareUpdateInProgress
+
+    @SuppressLint("MissingPermission")
+    fun sendChronosPackets(packets: List<ByteArray>, onComplete: ((Boolean) -> Unit)? = null): Boolean {
+        if (packets.isEmpty() || !hasConnectPermission() || !isChronosConnected()) {
+            onComplete?.invoke(false)
+            return false
+        }
+        val characteristic = writeCharacteristic ?: run {
+            onComplete?.invoke(false)
+            return false
+        }
+        val frames = packets.flatMap { ChronosBleCodec.chunkPacket(it) }
+        if (frames.isEmpty()) {
+            onComplete?.invoke(true)
+            return true
+        }
+        val seq = chronosSequence.updateAndGet { (it + 1) and 0xFF }
+        val batch = WriteBatch(
+            sequence = seq,
+            type = PacketType.COMMAND,
+            waitsForFirmwareAck = false,
+            completion = onComplete
+        )
+        synchronized(queueLock) {
+            frames.forEachIndexed { index, frame ->
+                pendingFrames.addLast(PendingFrame(frame, batch, index == frames.lastIndex))
+            }
+        }
+        val started = writeNext(characteristic)
+        if (!started) failBatch(batch)
+        return started
+    }
 
     fun send(type: PacketType, json: String, onComplete: ((Boolean) -> Unit)? = null): Boolean =
         sendBatch(listOf(OutboundBleMessage(type, json, onComplete)))
@@ -746,6 +795,9 @@ class BleConnectionManager(private val context: Context) {
         incomingDecoder.reset()
         chronosDecoder.reset()
         activeProtocol = BleProtocol.ESP_BRIDGE
+        _activeBleProtocol.value = BleProtocol.ESP_BRIDGE
+        _watchBattery.value = null
+        _chronosEspInfo.value = null
         runCatching { findPhoneRingtone?.stop() }
         findPhoneRingtone = null
         negotiatedMtu = MINIMUM_ATT_MTU
@@ -904,12 +956,19 @@ class BleConnectionManager(private val context: Context) {
                 }
             }
             is ChronosIncomingPacket.EspProperties -> {
+                _chronosEspInfo.value = packet.summary
                 val firstLine = packet.summary.lineSequence().firstOrNull()?.trim().orEmpty()
                 if (firstLine.isNotEmpty()) {
                     _deviceInfo.value = _deviceInfo.value?.copy(firmwareVersion = firstLine)
                 }
             }
-            is ChronosIncomingPacket.WatchBattery -> Unit
+            is ChronosIncomingPacket.WatchBattery -> {
+                _watchBattery.value = ChronosWatchBattery(
+                    level = packet.level,
+                    charging = packet.charging,
+                    updatedAt = System.currentTimeMillis()
+                )
+            }
             is ChronosIncomingPacket.MusicControl -> handleChronosMusicControl(packet.action)
             is ChronosIncomingPacket.VolumeLevel -> {
                 val audio = context.getSystemService(AudioManager::class.java) ?: return
@@ -918,7 +977,9 @@ class BleConnectionManager(private val context: Context) {
                 runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0) }
             }
             is ChronosIncomingPacket.FindPhone -> handleFindPhone(packet.active)
-            ChronosIncomingPacket.CapturePhoto -> Unit
+            ChronosIncomingPacket.CapturePhoto -> {
+                _cameraCaptureEvents.tryEmit(System.currentTimeMillis())
+            }
             ChronosIncomingPacket.SyncRequested -> {
                 scope.launch {
                     val container = com.irsyadlabs.espbridge.EspBridgeApp.instance.container
@@ -1031,6 +1092,7 @@ class BleConnectionManager(private val context: Context) {
                     return
                 }
                 activeProtocol = BleProtocol.ESP_BRIDGE
+                _activeBleProtocol.value = BleProtocol.ESP_BRIDGE
                 writeCharacteristic = phoneToEsp
                 if (!configureIncomingNotifications(gatt, espToPhone, descriptor)) {
                     _protocolStatus.value = BleProtocolStatus(lastError = "Unable to enable ESP32 acknowledgements")
@@ -1050,6 +1112,7 @@ class BleConnectionManager(private val context: Context) {
                     return
                 }
                 activeProtocol = BleProtocol.CHRONOS
+                _activeBleProtocol.value = BleProtocol.CHRONOS
                 writeCharacteristic = phoneToEsp
                 if (!configureIncomingNotifications(gatt, espToPhone, descriptor)) {
                     _protocolStatus.value = BleProtocolStatus(lastError = "Unable to enable Chronos notifications")

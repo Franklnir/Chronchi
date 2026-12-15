@@ -8,8 +8,15 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.irsyadlabs.espbridge.core.model.AppTheme
+import com.irsyadlabs.espbridge.core.model.ChronosAlarm
+import com.irsyadlabs.espbridge.core.model.ChronosContact
+import com.irsyadlabs.espbridge.core.model.ChronosQrLink
+import com.irsyadlabs.espbridge.core.model.ChronosWatchBattery
+import com.irsyadlabs.espbridge.core.model.ChronosWatchSettings
 import com.irsyadlabs.espbridge.core.model.ConnectionMode
 import com.irsyadlabs.espbridge.core.model.ConnectionState
+import com.irsyadlabs.espbridge.core.model.DisplayCategory
+import com.irsyadlabs.espbridge.core.model.DisplayEvent
 import com.irsyadlabs.espbridge.core.model.PhoneState
 import com.irsyadlabs.espbridge.core.model.WeatherState
 import com.irsyadlabs.espbridge.core.security.DeviceCredentialsManager
@@ -19,6 +26,7 @@ import com.irsyadlabs.espbridge.data.local.LocalSettings
 import com.irsyadlabs.espbridge.data.firmware.FirmwareUpdateState
 import com.irsyadlabs.espbridge.data.xiaozhi.*
 import com.irsyadlabs.espbridge.service.DeviceConnectionService
+import com.irsyadlabs.espbridge.transport.ble.BleProtocol
 import com.irsyadlabs.espbridge.transport.ble.DiscoveredBleDevice
 import com.irsyadlabs.espbridge.transport.ble.BleProtocolStatus
 import com.irsyadlabs.espbridge.transport.ble.ConnectedDeviceInfo
@@ -99,6 +107,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _xiaozhiAdminUsersLoading = MutableStateFlow(false)
     val xiaozhiAdminUsersLoading: StateFlow<Boolean> = _xiaozhiAdminUsersLoading
+
+    val watchBattery: StateFlow<ChronosWatchBattery?> = c.ble.watchBattery
+    val chronosEspInfo: StateFlow<String?> = c.ble.chronosEspInfo
+    val activeBleProtocol: StateFlow<BleProtocol> = c.ble.activeBleProtocol
+    val cameraCaptureEvents = c.ble.cameraCaptureEvents
 
     val uiState: StateFlow<MainUiState> = combine(
         combine(
@@ -944,6 +957,61 @@ private suspend fun syncFirebaseSession(username: String, pass: String) {
                 _xiaozhiPlaylistLoading.value = false
                 showMessage(err.localizedMessage ?: "Gagal memutar lagu.")
             }
+    }
+
+    // Chronos Watch Companion Controls (CHRONCHI_BLE mode)
+    fun findChronosWatch() {
+        c.router.sendChronosFindWatch()
+        showMessage("Sinyal Find Watch dikirim ke jam.")
+    }
+
+    fun syncChronosNow() = viewModelScope.launch {
+        c.systemCollector.refresh()
+        c.router.fullSync(c.stateHub.state.value)
+        showMessage("Sinkronisasi ke jam dimulai.")
+    }
+
+    fun setChronosCameraReady(ready: Boolean) = viewModelScope.launch {
+        val updated = c.settings.settings.first().chronosWatchSettings.copy(cameraReady = ready)
+        c.settings.saveChronosWatchSettings(updated)
+        c.router.sendChronosCameraReady(ready)
+    }
+
+    fun saveAndSyncChronosAlarms(alarms: List<ChronosAlarm>) = viewModelScope.launch {
+        c.settings.saveChronosAlarms(alarms)
+        c.router.sendChronosAlarms(alarms)
+        showMessage("Alarm disimpan & disinkronkan ke jam.")
+    }
+
+    fun saveAndSyncChronosQrLinks(links: List<ChronosQrLink>) = viewModelScope.launch {
+        c.settings.saveChronosQrLinks(links)
+        c.router.sendChronosQrLinks(links)
+        showMessage("QR Links disimpan & disinkronkan ke jam.")
+    }
+
+    fun saveAndSyncChronosContacts(contacts: List<ChronosContact>) = viewModelScope.launch {
+        c.settings.saveChronosContacts(contacts)
+        c.router.sendChronosContacts(contacts)
+        showMessage("Kontak & SOS disimpan & disinkronkan ke jam.")
+    }
+
+    fun saveAndSyncChronosWatchSettings(watchSettings: ChronosWatchSettings) = viewModelScope.launch {
+        c.settings.saveChronosWatchSettings(watchSettings)
+        c.router.sendChronosWatchSettings(watchSettings)
+        showMessage("Pengaturan jam disimpan & disinkronkan.")
+    }
+
+    fun sendChronosTestNotification() = viewModelScope.launch {
+        val event = DisplayEvent(
+            sourceApp = "Chronchi",
+            category = DisplayCategory.MESSAGE,
+            primaryText = "Test Notifikasi",
+            secondaryText = "Koneksi Chronos BLE berjalan normal",
+            timestamp = System.currentTimeMillis()
+        )
+        c.stateHub.updateDisplayEvent(event, "Test Notifikasi: Koneksi Chronos BLE berjalan normal")
+        c.router.sendNotification(event)
+        showMessage("Notifikasi uji dikirim ke jam.")
     }
 
     private fun startBackgroundServiceIfEnabled() {

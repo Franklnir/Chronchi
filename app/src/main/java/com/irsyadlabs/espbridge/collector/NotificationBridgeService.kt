@@ -2,6 +2,11 @@ package com.irsyadlabs.espbridge.collector
 
 import android.app.Notification
 import android.content.Intent
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
+import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.content.ContextCompat
@@ -26,6 +31,8 @@ class NotificationBridgeService : NotificationListenerService() {
     private var currentNavigationKey: String? = null
     private var lastNavigationFingerprint: String? = null
     private var lastNavigationSendAt = 0L
+    private var lastMusicFingerprint: String? = null
+    private var activeCallKey: String? = null
 
     override fun onListenerConnected() {
         super.onListenerConnected()
@@ -53,6 +60,17 @@ class NotificationBridgeService : NotificationListenerService() {
             val settings = container.settings.settings.first()
             if (notification.packageName == GOOGLE_MAPS_PACKAGE && "navigation" in settings.selectedSourceIds) {
                 reconcileMapsNavigation(notification)
+                return@launch
+            }
+
+            if (notification.notification.category == Notification.CATEGORY_CALL) {
+                val snap = notification.snapshot()
+                val caller = listOf(snap.title, snap.primaryText).filter { it.isNotBlank() }.joinToString(" - ")
+                activeCallKey = notification.key
+                container.router.sendChronosRinger(caller.ifBlank { "Incoming Call" }, ringing = true)
+            }
+
+            if (trySyncMediaNotification(notification)) {
                 return@launch
             }
 
@@ -85,6 +103,10 @@ class NotificationBridgeService : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        if (sbn != null && sbn.key == activeCallKey) {
+            activeCallKey = null
+            EspBridgeApp.instance.container.router.sendChronosRinger("", ringing = false)
+        }
         if (sbn?.packageName != GOOGLE_MAPS_PACKAGE) return
         scope.launch {
             // Maps may replace one navigation notification with another. Give Android a
@@ -161,6 +183,43 @@ class NotificationBridgeService : NotificationListenerService() {
             container.router.sendNavigation(current)
             lastNavigationSendAt = now
         }
+    }
+
+    private fun trySyncMediaNotification(sbn: StatusBarNotification): Boolean {
+        val extras = sbn.notification.extras
+        @Suppress("DEPRECATION")
+        val token: MediaSession.Token? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            extras.getParcelable(Notification.EXTRA_MEDIA_SESSION, MediaSession.Token::class.java)
+        } else {
+            extras.getParcelable(Notification.EXTRA_MEDIA_SESSION)
+        }
+        if (token == null && sbn.notification.category != Notification.CATEGORY_TRANSPORT) {
+            return false
+        }
+        val controller = token?.let { runCatching { MediaController(this, it) }.getOrNull() }
+        val meta = controller?.metadata
+        val title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)
+            ?: extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val artist = meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        val playing = controller?.playbackState?.state == PlaybackState.STATE_PLAYING
+        val appName = runCatching {
+            val pm = packageManager
+            pm.getApplicationLabel(pm.getApplicationInfo(sbn.packageName, 0)).toString()
+        }.getOrDefault(sbn.packageName)
+
+        val fingerprint = "$playing|${sbn.packageName}|$title|$artist"
+        if (fingerprint != lastMusicFingerprint && title.isNotBlank()) {
+            lastMusicFingerprint = fingerprint
+            EspBridgeApp.instance.container.router.sendChronosMusicMetadata(
+                playing = playing,
+                appName = appName,
+                packageName = sbn.packageName,
+                title = title,
+                artist = artist
+            )
+        }
+        return true
     }
 
     private fun isNavigationCandidate(sbn: StatusBarNotification): Boolean {

@@ -18,6 +18,7 @@ import com.irsyadlabs.espbridge.ui.theme.*
 
 sealed class MainDestination(val route: String, val label: String) {
     data object Home : MainDestination("home", "Home")
+    data object Watch : MainDestination("watch", "Watch")
     data object Setup : MainDestination("setup", "Setup")
     data object WifiConfig : MainDestination("wifi_config", "WiFi")
     data object Settings : MainDestination("settings", "Settings")
@@ -25,6 +26,7 @@ sealed class MainDestination(val route: String, val label: String) {
 
 val mainDestinations = listOf(
     MainDestination.Home,
+    MainDestination.Watch,
     MainDestination.Setup,
     MainDestination.WifiConfig,
     MainDestination.Settings
@@ -55,6 +57,7 @@ fun MainBottomBar(currentRoute: String?, onNavigate: (String) -> Unit) {
             val selected = currentRoute == item.route
             val icon = when (item) {
                 MainDestination.Home -> Icons.Rounded.Home
+                MainDestination.Watch -> Icons.Rounded.Watch
                 MainDestination.Setup -> Icons.Rounded.Tune
                 MainDestination.WifiConfig -> Icons.Rounded.Wifi
                 MainDestination.Settings -> Icons.Rounded.Settings

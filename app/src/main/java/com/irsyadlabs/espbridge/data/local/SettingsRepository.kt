@@ -9,10 +9,17 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.irsyadlabs.espbridge.core.model.AppTheme
+import com.irsyadlabs.espbridge.core.model.ChronosAlarm
+import com.irsyadlabs.espbridge.core.model.ChronosContact
+import com.irsyadlabs.espbridge.core.model.ChronosDefaults
+import com.irsyadlabs.espbridge.core.model.ChronosQrLink
+import com.irsyadlabs.espbridge.core.model.ChronosWatchSettings
 import com.irsyadlabs.espbridge.core.model.ConnectionMode
 import com.irsyadlabs.espbridge.core.model.SupportedSources
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val Context.espBridgeDataStore by preferencesDataStore(name = "espbridge_settings")
 
@@ -42,7 +49,12 @@ data class LocalSettings(
     val xiaozhiUserId: Int? = null,
     val xiaozhiRole: String? = null,
     val xiaozhiMcpConnected: Boolean = false,
-    val xiaozhiMcpTokenPreview: String? = null
+    val xiaozhiMcpTokenPreview: String? = null,
+    // Chronos Watch Companion Settings
+    val chronosAlarms: List<ChronosAlarm> = ChronosDefaults.defaultAlarms,
+    val chronosQrLinks: List<ChronosQrLink> = ChronosDefaults.defaultQrLinks,
+    val chronosContacts: List<ChronosContact> = emptyList(),
+    val chronosWatchSettings: ChronosWatchSettings = ChronosWatchSettings()
 )
 
 class SettingsRepository(private val context: Context) {
@@ -73,6 +85,11 @@ class SettingsRepository(private val context: Context) {
         val xiaozhiRole = stringPreferencesKey("xiaozhi_role")
         val xiaozhiMcpConnected = booleanPreferencesKey("xiaozhi_mcp_connected")
         val xiaozhiMcpTokenPreview = stringPreferencesKey("xiaozhi_mcp_token_preview")
+        // Chronos Keys
+        val chronosAlarmsJson = stringPreferencesKey("chronos_alarms_json")
+        val chronosQrLinksJson = stringPreferencesKey("chronos_qr_links_json")
+        val chronosContactsJson = stringPreferencesKey("chronos_contacts_json")
+        val chronosWatchSettingsJson = stringPreferencesKey("chronos_watch_settings_json")
     }
 
     val settings: Flow<LocalSettings> = context.espBridgeDataStore.data.map { prefs ->
@@ -106,7 +123,11 @@ class SettingsRepository(private val context: Context) {
             xiaozhiUserId = prefs[Keys.xiaozhiUserId],
             xiaozhiRole = prefs[Keys.xiaozhiRole],
             xiaozhiMcpConnected = prefs[Keys.xiaozhiMcpConnected] ?: false,
-            xiaozhiMcpTokenPreview = prefs[Keys.xiaozhiMcpTokenPreview]
+            xiaozhiMcpTokenPreview = prefs[Keys.xiaozhiMcpTokenPreview],
+            chronosAlarms = decodeAlarms(prefs[Keys.chronosAlarmsJson]),
+            chronosQrLinks = decodeQrLinks(prefs[Keys.chronosQrLinksJson]),
+            chronosContacts = decodeContacts(prefs[Keys.chronosContactsJson]),
+            chronosWatchSettings = decodeWatchSettings(prefs[Keys.chronosWatchSettingsJson])
         )
     }
 
@@ -217,5 +238,173 @@ class SettingsRepository(private val context: Context) {
         it.remove(Keys.xiaozhiRole)
         it[Keys.xiaozhiMcpConnected] = false
         it.remove(Keys.xiaozhiMcpTokenPreview)
+    }
+
+    suspend fun saveChronosAlarms(alarms: List<ChronosAlarm>) = context.espBridgeDataStore.edit {
+        val arr = JSONArray()
+        alarms.take(8).forEach { a ->
+            arr.put(JSONObject().apply {
+                put("index", a.index)
+                put("hour", a.hour)
+                put("minute", a.minute)
+                put("repeatMask", a.repeatMask)
+                put("enabled", a.enabled)
+            })
+        }
+        it[Keys.chronosAlarmsJson] = arr.toString()
+    }
+
+    suspend fun saveChronosQrLinks(links: List<ChronosQrLink>) = context.espBridgeDataStore.edit {
+        val arr = JSONArray()
+        links.take(9).forEach { q ->
+            arr.put(JSONObject().apply {
+                put("index", q.index)
+                put("label", q.label)
+                put("url", q.url)
+            })
+        }
+        it[Keys.chronosQrLinksJson] = arr.toString()
+    }
+
+    suspend fun saveChronosContacts(contacts: List<ChronosContact>) = context.espBridgeDataStore.edit {
+        val arr = JSONArray()
+        contacts.take(255).forEach { c ->
+            arr.put(JSONObject().apply {
+                put("name", c.name)
+                put("number", c.number)
+                put("isSos", c.isSos)
+            })
+        }
+        it[Keys.chronosContactsJson] = arr.toString()
+    }
+
+    suspend fun saveChronosWatchSettings(s: ChronosWatchSettings) = context.espBridgeDataStore.edit {
+        val obj = JSONObject().apply {
+            put("hour24", s.hour24)
+            put("raiseToWake", s.raiseToWake)
+            put("hourlyMeasurement", s.hourlyMeasurement)
+            put("quietHoursEnabled", s.quietHoursEnabled)
+            put("quietStartHour", s.quietStartHour)
+            put("quietStartMinute", s.quietStartMinute)
+            put("quietEndHour", s.quietEndHour)
+            put("quietEndMinute", s.quietEndMinute)
+            put("sleepEnabled", s.sleepEnabled)
+            put("sleepStartHour", s.sleepStartHour)
+            put("sleepStartMinute", s.sleepStartMinute)
+            put("sleepEndHour", s.sleepEndHour)
+            put("sleepEndMinute", s.sleepEndMinute)
+            put("sedentaryEnabled", s.sedentaryEnabled)
+            put("sedentaryStartHour", s.sedentaryStartHour)
+            put("sedentaryStartMinute", s.sedentaryStartMinute)
+            put("sedentaryEndHour", s.sedentaryEndHour)
+            put("sedentaryEndMinute", s.sedentaryEndMinute)
+            put("sedentaryIntervalMinutes", s.sedentaryIntervalMinutes)
+            put("waterEnabled", s.waterEnabled)
+            put("waterStartHour", s.waterStartHour)
+            put("waterStartMinute", s.waterStartMinute)
+            put("waterEndHour", s.waterEndHour)
+            put("waterEndMinute", s.waterEndMinute)
+            put("waterIntervalMinutes", s.waterIntervalMinutes)
+            put("languageId", s.languageId)
+            put("userAge", s.userAge)
+            put("userHeightCm", s.userHeightCm)
+            put("userWeightKg", s.userWeightKg)
+            put("userStepLengthCm", s.userStepLengthCm)
+            put("userStepTargetK", s.userStepTargetK)
+            put("metricUnits", s.metricUnits)
+            put("fahrenheit", s.fahrenheit)
+            put("cameraReady", s.cameraReady)
+        }
+        it[Keys.chronosWatchSettingsJson] = obj.toString()
+    }
+
+    private fun decodeAlarms(raw: String?): List<ChronosAlarm> {
+        if (raw.isNullOrBlank()) return ChronosDefaults.defaultAlarms
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                ChronosAlarm(
+                    index = o.optInt("index", i),
+                    hour = o.optInt("hour", 7),
+                    minute = o.optInt("minute", 0),
+                    repeatMask = o.optInt("repeatMask", 0x7F),
+                    enabled = o.optBoolean("enabled", false)
+                )
+            }.ifEmpty { ChronosDefaults.defaultAlarms }
+        }.getOrDefault(ChronosDefaults.defaultAlarms)
+    }
+
+    private fun decodeQrLinks(raw: String?): List<ChronosQrLink> {
+        if (raw.isNullOrBlank()) return ChronosDefaults.defaultQrLinks
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                ChronosQrLink(
+                    index = o.optInt("index", i),
+                    label = o.optString("label", "QR ${i + 1}"),
+                    url = o.optString("url", "")
+                )
+            }.ifEmpty { ChronosDefaults.defaultQrLinks }
+        }.getOrDefault(ChronosDefaults.defaultQrLinks)
+    }
+
+    private fun decodeContacts(raw: String?): List<ChronosContact> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                ChronosContact(
+                    name = o.optString("name", ""),
+                    number = o.optString("number", ""),
+                    isSos = o.optBoolean("isSos", false)
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun decodeWatchSettings(raw: String?): ChronosWatchSettings {
+        if (raw.isNullOrBlank()) return ChronosWatchSettings()
+        return runCatching {
+            val o = JSONObject(raw)
+            ChronosWatchSettings(
+                hour24 = o.optBoolean("hour24", true),
+                raiseToWake = o.optBoolean("raiseToWake", true),
+                hourlyMeasurement = o.optBoolean("hourlyMeasurement", false),
+                quietHoursEnabled = o.optBoolean("quietHoursEnabled", false),
+                quietStartHour = o.optInt("quietStartHour", 22),
+                quietStartMinute = o.optInt("quietStartMinute", 0),
+                quietEndHour = o.optInt("quietEndHour", 7),
+                quietEndMinute = o.optInt("quietEndMinute", 0),
+                sleepEnabled = o.optBoolean("sleepEnabled", false),
+                sleepStartHour = o.optInt("sleepStartHour", 23),
+                sleepStartMinute = o.optInt("sleepStartMinute", 0),
+                sleepEndHour = o.optInt("sleepEndHour", 6),
+                sleepEndMinute = o.optInt("sleepEndMinute", 30),
+                sedentaryEnabled = o.optBoolean("sedentaryEnabled", false),
+                sedentaryStartHour = o.optInt("sedentaryStartHour", 9),
+                sedentaryStartMinute = o.optInt("sedentaryStartMinute", 0),
+                sedentaryEndHour = o.optInt("sedentaryEndHour", 18),
+                sedentaryEndMinute = o.optInt("sedentaryEndMinute", 0),
+                sedentaryIntervalMinutes = o.optInt("sedentaryIntervalMinutes", 60),
+                waterEnabled = o.optBoolean("waterEnabled", false),
+                waterStartHour = o.optInt("waterStartHour", 8),
+                waterStartMinute = o.optInt("waterStartMinute", 0),
+                waterEndHour = o.optInt("waterEndHour", 20),
+                waterEndMinute = o.optInt("waterEndMinute", 0),
+                waterIntervalMinutes = o.optInt("waterIntervalMinutes", 120),
+                languageId = o.optInt("languageId", 1),
+                userAge = o.optInt("userAge", 25),
+                userHeightCm = o.optInt("userHeightCm", 170),
+                userWeightKg = o.optInt("userWeightKg", 65),
+                userStepLengthCm = o.optInt("userStepLengthCm", 70),
+                userStepTargetK = o.optInt("userStepTargetK", 8),
+                metricUnits = o.optBoolean("metricUnits", true),
+                fahrenheit = o.optBoolean("fahrenheit", false),
+                cameraReady = o.optBoolean("cameraReady", false)
+            )
+        }.getOrDefault(ChronosWatchSettings())
     }
 }

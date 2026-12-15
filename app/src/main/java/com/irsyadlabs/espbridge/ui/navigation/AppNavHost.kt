@@ -33,6 +33,7 @@ import com.irsyadlabs.espbridge.ui.screens.mode.ModeSelectionScreen
 import com.irsyadlabs.espbridge.ui.screens.onboarding.PermissionOnboardingScreen
 import com.irsyadlabs.espbridge.ui.screens.settings.SettingsScreen
 import com.irsyadlabs.espbridge.ui.screens.setup.SetupScreen
+import com.irsyadlabs.espbridge.ui.screens.watch.WatchScreen
 import com.irsyadlabs.espbridge.ui.screens.wificonfig.WifiConfigScreen
 import com.irsyadlabs.espbridge.ui.screens.xiaozhi.XiaozhiAuthScreen
 import com.irsyadlabs.espbridge.ui.screens.xiaozhi.XiaozhiChatHistoryScreen
@@ -662,6 +663,33 @@ fun AppNavHost(viewModel: MainViewModel) {
 
             composable(MainDestination.Home.route) {
                 HomeScreen(state, viewModel::setSourceEnabled, viewModel::refreshPhoneState)
+            }
+
+            composable(MainDestination.Watch.route) {
+                val watchBattery by viewModel.watchBattery.collectAsState()
+                val espInfo by viewModel.chronosEspInfo.collectAsState()
+                val activeProtocol by viewModel.activeBleProtocol.collectAsState()
+                var lastCameraAt by remember { mutableStateOf<Long?>(null) }
+                LaunchedEffect(Unit) {
+                    viewModel.cameraCaptureEvents.collect { ts ->
+                        lastCameraAt = ts
+                    }
+                }
+                WatchScreen(
+                    state = state,
+                    watchBattery = watchBattery,
+                    espInfo = espInfo,
+                    activeProtocol = activeProtocol,
+                    lastCameraTriggerAt = lastCameraAt,
+                    onFindWatch = viewModel::findChronosWatch,
+                    onSyncNow = viewModel::syncChronosNow,
+                    onTestNotification = viewModel::sendChronosTestNotification,
+                    onSetCameraReady = viewModel::setChronosCameraReady,
+                    onSaveAlarms = viewModel::saveAndSyncChronosAlarms,
+                    onSaveQrLinks = viewModel::saveAndSyncChronosQrLinks,
+                    onSaveContacts = viewModel::saveAndSyncChronosContacts,
+                    onSaveWatchSettings = viewModel::saveAndSyncChronosWatchSettings
+                )
             }
 
             composable(MainDestination.Setup.route) {

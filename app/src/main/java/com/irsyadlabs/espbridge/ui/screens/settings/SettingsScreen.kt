@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.irsyadlabs.espbridge.BuildConfig
 import com.irsyadlabs.espbridge.MainUiState
 import com.irsyadlabs.espbridge.core.model.AndroidFirmwareUpdatePolicy
 import com.irsyadlabs.espbridge.core.model.AppTheme
@@ -173,7 +174,7 @@ fun SettingsScreen(
                             border = androidx.compose.foundation.BorderStroke(1.5.dp, SketchTeal)
                         ) {
                             Text(
-                                text = "v1.4.6 (13)",
+                                text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 fontWeight = FontWeight.Black,
                                 fontSize = 12.sp,

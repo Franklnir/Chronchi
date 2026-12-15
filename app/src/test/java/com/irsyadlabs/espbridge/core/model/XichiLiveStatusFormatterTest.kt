@@ -4,9 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class ChronchiLiveStatusFormatterTest {
+class XichiLiveStatusFormatterTest {
     @Test
-    fun `live status uses the same navigation fields sent to Chronchi`() {
+    fun `live status uses the same navigation fields sent to Xichi`() {
         val navigation = NavigationDisplayState(
             active = true,
             maneuver = Maneuver.RIGHT,
@@ -16,12 +16,12 @@ class ChronchiLiveStatusFormatterTest {
             updatedAt = 1_000L
         )
 
-        val result = ChronchiLiveStatusFormatter.format(
+        val result = XichiLiveStatusFormatter.format(
             PhoneState(navigation = navigation),
             nowMillis = 1_100L
         )
 
-        assertEquals("CHRONCHI • NAVIGASI", result.title)
+        assertEquals("XICHI • NAVIGASI", result.title)
         assertEquals("200 M belok kanan", result.primary)
         assertTrue(result.expandedText.contains("Jl. Ahmad Yani"))
         assertTrue(result.expandedText.contains("Tujuan 12 km"))
